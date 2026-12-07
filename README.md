@@ -246,6 +246,7 @@ Under **Settings > System**, move the InfiniDysk panel up or down, toggle its in
 - **System:** resource charts, free disk space, top CPU processes, and the Silo API server build. Optional InfiniDysk monitoring adds fetched/served throughput, connections in use, and active filenames with fetching speed and bytes fetched. No provider names are displayed.
 - **Playing:** Silo and Plex sessions together, including users, clients, progress, resolution, audio details, source-file bitrate, and direct-play/transcode status.
 - **History:** recent activity with All/Silo/Plex filters and expandable session details. Retains up to 200 records within 30 days; durations represent observed sessions, not exact watch time.
+- **Tasks:** work Silo is doing right now, like the activity popover in Silo's web app: running scheduled tasks (library scans, metadata refreshes and others) with progress, active AI subtitle translations, and download preparations. Sections a server does not offer are listed as unavailable. Library scans started by Autoscan appear only through their scheduled task.
 - **Nodes:** playback-node health, resource usage, routed streams, and jobs. Stale or unavailable data is clearly marked.
 
 ### Optional Now Playing display
@@ -288,4 +289,4 @@ Select one or more Silo or Plex sessions in **Playing**, then choose **Terminate
 
 - **Transcoder:** control transcoding and 4K permissions, hardware acceleration, HDR tone mapping, buffering, throttling, and playback routing.
 - **Restart:** see pending restart requirements and restart Silo after confirmation. Restarting can interrupt playback.
-- **Display:** choose visible panels and playback details, reorder all five tabs, and adjust chart height and time range. Preferences are saved per device.
+- **Display:** choose visible panels and playback details, reorder all six tabs, and adjust chart height and time range. Preferences are saved per device.

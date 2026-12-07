@@ -491,6 +491,10 @@ h1 {
   --icon-source: url("/icons/server.svg");
 }
 
+.icon-tasks {
+  --icon-source: url("/icons/list-checks.svg");
+}
+
 .icon-settings {
   --icon-source: url("/icons/settings.svg");
 }
@@ -534,6 +538,7 @@ h1 {
 
 .resource-section,
 .nodes-section,
+.jobs-section,
 .sessions-section {
   margin-bottom: 32px;
 }
@@ -1504,3 +1509,22 @@ h2 {
     transform: translateY(1px);
   }
 }
+/* Tasks view */
+.jobs-groups { display: grid; gap: 24px; }
+.job-group-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+.job-group-heading h3 { margin: 0; font-size: 15px; }
+.job-list { list-style: none; margin: 0; padding: 0; }
+.job-row { padding: 14px 0; border-bottom: 1px solid var(--border); }
+.job-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.job-copy { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.job-title { font-size: 15px; font-weight: 600; }
+.job-subtitle { color: var(--muted); font-size: 13px; }
+.job-meta { margin: 6px 0 0; text-align: left; overflow-wrap: anywhere; }
+.job-state { flex: 0 0 auto; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; background: var(--surface-raised); color: var(--muted); }
+.job-state-running { color: var(--primary); }
+.job-state-warning { color: #ffb340; }
+.job-progress { margin-top: 10px; }
+.job-progress.is-indeterminate .progress-fill { width: 30%; animation: job-indeterminate 1.4s ease-in-out infinite; }
+@keyframes job-indeterminate { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+@media (prefers-reduced-motion: reduce) { .job-progress.is-indeterminate .progress-fill { animation: none; width: 100%; opacity: 0.35; } }
+.job-unavailable { text-align: left; }

@@ -72,7 +72,7 @@ test("graph duration accepts only supported minute options", () => {
 });
 test("navigation order and history filter normalize and persist", () => {
   const value = preferences.normalize({ navOrder: ["settings", "bad", "settings"], historyFilter: "plex" });
-  assert.deepEqual(value.navOrder, ["settings", "system", "playing", "library", "infrastructure"]);
+  assert.deepEqual(value.navOrder, ["settings", "system", "playing", "tasks", "library", "infrastructure"]);
   assert.equal(value.historyFilter, "plex");
   assert.equal(preferences.normalize({ historyFilter: "bad" }).historyFilter, "all");
 });

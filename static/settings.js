@@ -98,7 +98,7 @@
       const order = makeSection("Bottom navigation");
       const visibleOrder = preferences.navOrder.filter(key => document.querySelector(`[data-tab="${key}"]`));
       visibleOrder.forEach((key, index) => {
-        const label = ({ system: "System", playing: "Playing", infrastructure: "Nodes", settings: "Settings", library: "Library" })[key];
+        const label = ({ system: "System", playing: "Playing", infrastructure: "Nodes", settings: "Settings", library: "Library", tasks: "Tasks" })[key];
         const row = make("div", "settings-order-row");
         row.append(make("span", "", label));
         for (const [direction, delta] of [["up", -1], ["down", 1]]) {
