@@ -1,7 +1,8 @@
 "use strict";
 
 // Tasks view: work Silo is doing right now, as in Silo's own server activity
-// popover — running scheduled tasks, AI subtitle jobs and download preparations.
+// popover — running scheduled tasks, AI subtitle jobs and download preparations —
+// plus whether each remote node is online and busy.
 const Jobs = (() => {
   const ACTIVE_POLL_MS = 5_000;
   const BACKGROUND_POLL_MS = 30_000;
@@ -45,7 +46,7 @@ const Jobs = (() => {
     return value ? value.charAt(0).toUpperCase() + value.slice(1) : "";
   }
 
-  // percent: 0–100, or null for work without measurable progress.
+  // percent: 0–100, null for work without measurable progress, undefined for no bar.
   function row({ title, subtitle, details, state, percent }) {
     const item = node("li", "job-row");
     const heading = node("div", "job-heading");
@@ -57,11 +58,13 @@ const Jobs = (() => {
     item.append(heading);
     const meta = details.filter(Boolean);
     if (meta.length) item.append(node("p", "metric-detail job-meta", meta.join(" · ")));
-    const track = node("div", percent === null ? "progress-track job-progress is-indeterminate" : "progress-track job-progress");
-    const fill = node("div", "progress-fill");
-    if (percent !== null) fill.style.width = `${Math.min(100, Math.max(0, percent))}%`;
-    track.append(fill);
-    item.append(track);
+    if (percent !== undefined) {
+      const track = node("div", percent === null ? "progress-track job-progress is-indeterminate" : "progress-track job-progress");
+      const fill = node("div", "progress-fill");
+      if (percent !== null) fill.style.width = `${Math.min(100, Math.max(0, percent))}%`;
+      track.append(fill);
+      item.append(track);
+    }
     return item;
   }
 
@@ -122,6 +125,33 @@ const Jobs = (() => {
     });
   }
 
+  // Mirrors the Nodes tab's health rule: a check older than 45 s is unknown.
+  function nodeRow(item) {
+    const checked = Date.parse(item.last_health_check);
+    const fresh = Number.isFinite(checked) && Date.now() - checked <= 45_000 && checked <= Date.now() + 5_000;
+    const jobs = Math.max(0, Number(item.active_jobs) || 0);
+    const maxJobs = Number(item.max_jobs) > 0 ? Number(item.max_jobs) : null;
+    const draining = item.drain_state === "draining" || item.drain_state === "drained";
+    let state;
+    if (!item.enabled) state = { kind: "queued", label: "Disabled" };
+    else if (!fresh || typeof item.healthy !== "boolean") state = { kind: "warning", label: "No contact" };
+    else if (!item.healthy) state = { kind: "error", label: "Offline" };
+    else if (draining) state = { kind: "warning", label: capitalize(item.drain_state) };
+    else state = jobs > 0 ? { kind: "running", label: "Busy" } : { kind: "online", label: "Online" };
+    const egress = Number(item.egress_kbps);
+    return row({
+      title: item.name || `Node ${item.id}`,
+      subtitle: `${capitalize(item.type || "node")} node${item.group ? ` · ${item.group}` : ""}`,
+      details: [
+        `${maxJobs ? `${jobs}/${maxJobs}` : jobs} ${jobs === 1 && !maxJobs ? "job" : "jobs"}`,
+        egress > 0 && `${(egress / 1000).toFixed(1)} Mbps out`,
+        item.last_health_check && `checked ${elapsed(item.last_health_check)} ago`,
+      ],
+      state,
+      percent: maxJobs && item.enabled ? (jobs / maxJobs) * 100 : undefined,
+    });
+  }
+
   function group(title, rows) {
     const wrapper = node("section", "job-group");
     const heading = node("div", "job-group-heading");
@@ -133,7 +163,7 @@ const Jobs = (() => {
     return wrapper;
   }
 
-  function render(data) {
+  function render(data, nodes) {
     const tasks = data.tasks?.items || [];
     const subtitles = data.subtitle_ai?.items || [];
     const preparations = data.preparations?.items || [];
@@ -161,6 +191,11 @@ const Jobs = (() => {
       [data.subtitle_ai, "AI subtitles"],
       [data.preparations, "download preparation"],
     ].filter(([value]) => value && value.available === false).map(([, label]) => label);
+    if (nodes) {
+      const sorted = [...nodes].sort((a, b) => String(a.type).localeCompare(String(b.type)) || String(a.name).localeCompare(String(b.name)));
+      if (sorted.length) groups.push(group("Nodes", sorted.map(nodeRow)));
+      else groups.push(node("p", "metric-detail job-unavailable", "No remote nodes: playback and transcoding run on the Silo server."));
+    } else unavailable.push("nodes");
     if (unavailable.length) groups.push(node("p", "metric-detail job-unavailable", `Not available on this server: ${unavailable.join(", ")}`));
     list.replaceChildren(...groups);
   }
@@ -179,11 +214,17 @@ const Jobs = (() => {
     if (inFlight) return;
     inFlight = true;
     try {
-      const response = await fetch("/api/jobs", { cache: "no-store", signal: AbortSignal.timeout(10_000) });
+      const [response, nodes] = await Promise.all([
+        fetch("/api/jobs", { cache: "no-store", signal: AbortSignal.timeout(10_000) }),
+        fetch("/api/nodes", { cache: "no-store", signal: AbortSignal.timeout(10_000) })
+          .then(result => (result.ok ? result.json() : null))
+          .then(value => (Array.isArray(value) ? value : null))
+          .catch(() => null),
+      ]);
       const value = await response.json().catch(() => null);
       if (!response.ok || !value) throw new Error(value?.error || `HTTP ${response.status}`);
       lastLoadedAt = new Date();
-      render(value);
+      render(value, nodes);
       updateFreshness();
     } catch (error) {
       updateFreshness(error.name === "TimeoutError" ? "Request timed out" : error.message || "Unavailable");

@@ -1523,6 +1523,8 @@ h2 {
 .job-state { flex: 0 0 auto; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; background: var(--surface-raised); color: var(--muted); }
 .job-state-running { color: var(--primary); }
 .job-state-warning { color: #ffb340; }
+.job-state-online { color: #4bc7b1; }
+.job-state-error { color: #ff453a; }
 .job-progress { margin-top: 10px; }
 .job-progress.is-indeterminate .progress-fill { width: 30%; animation: job-indeterminate 1.4s ease-in-out infinite; }
 @keyframes job-indeterminate { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
