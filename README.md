@@ -281,6 +281,15 @@ An individually stored episode from a season pack can be replaced: only that epi
 
 **Replacement can interrupt playback and does not guarantee a new or better file.** Files containing multiple episodes and files without identifiable download history must be handled directly in Arr. If an operation is uncertain, check Arr before retrying; do not clear replacement records to bypass the warning.
 
+## Send a message to everyone
+
+The megaphone button on **Playing** sends a message, one recipient at a time:
+
+- **On screen:** shown on the player of every person watching on Silo, or of the sessions you pick. Players that do not confirm receipt are marked "Sent (not confirmed)".
+- **Email:** one plain-text email per selected Silo user with an email address, sent in the background two seconds apart. Silo does not share its SMTP password, so set Siloscope's own `SMTP_HOST`, `SMTP_PORT` (default 587 with STARTTLS; 465 uses TLS), `SMTP_USERNAME`, `SMTP_PASSWORD` and `SMTP_FROM` (for example `Silo <silo@example.com>`).
+
+Sent messages and each recipient's result are kept in Siloscope's SQLite database at `DATABASE_PATH` (`/data/siloscope.db` in Docker). Email needs the database. A restart marks unsent emails as failed instead of resending them.
+
 ## Terminate playback
 
 Select one or more Silo or Plex sessions in **Playing**, then choose **Terminate**. This acts immediately without a confirmation dialog.

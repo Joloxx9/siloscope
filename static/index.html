@@ -11,7 +11,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=icon16-20260908-r1">
     <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png?v=icon16-20260908-r1">
     <link rel="manifest" href="/site.webmanifest?v=icon16-20260908-r1">
-    <link rel="stylesheet" href="/styles.css?v=tasks-20261207-r1">
+    <link rel="stylesheet" href="/styles.css?v=broadcast-20261208-r1">
     <script src="/preferences.js?v=tasks-20261207-r1" defer></script>
     <script src="/activity.js?v=enhancements-20260920-r1" defer></script>
     <script src="/playback-time.js?v=playing-options-20261121-r1" defer></script>
@@ -23,6 +23,7 @@
     <script src="/settings.js?v=tasks-20261207-r1" defer></script>
     <script src="/library.js?v=playing-options-20261121-r1" defer></script>
     <script src="/jobs.js?v=tasks-20261207-r1" defer></script>
+    <script src="/broadcast.js?v=broadcast-20261208-r1" defer></script>
   </head>
   <body>
     <header class="topbar view-banner">
@@ -182,6 +183,7 @@
               <button id="playback-terminate" type="button" hidden disabled>Terminate (0)</button>
             </div>
             <span id="session-count" class="metric-detail" role="status">0 streams</span>
+            <button id="broadcast-open" class="icon-button" type="button" aria-label="Send a message to everyone" title="Send a message to everyone"><span class="ui-icon icon-broadcast" aria-hidden="true"></span></button>
             <button id="playback-history" class="icon-button" type="button" aria-label="Playback history" title="Playback history"><span class="ui-icon icon-history" aria-hidden="true"></span></button>
           </div>
         </div>
@@ -263,6 +265,23 @@
       <p>The current file will be deleted and its release blocklisted before an automatic search. For an episode from a season pack, the whole pack release will be blocklisted. This can interrupt playback. No replacement is guaranteed.</p>
       <p id="replacement-status" class="inline-message" role="status"></p>
       <div class="dialog-actions"><button id="replacement-cancel" class="settings-command" type="button">Cancel</button><button id="replacement-confirm" class="settings-command" type="button">Delete and search</button></div>
+    </dialog>
+
+    <dialog id="broadcast-dialog" aria-labelledby="broadcast-heading">
+      <form id="broadcast-form" novalidate>
+        <h2 id="broadcast-heading">Send a message</h2>
+        <fieldset class="broadcast-kinds"><legend class="visually-hidden">How to send</legend><label><input type="radio" name="broadcast-kind" value="screen" checked>On screen</label><label><input type="radio" name="broadcast-kind" value="email">Email</label></fieldset>
+        <p id="broadcast-note" class="metric-detail broadcast-note"></p>
+        <label id="broadcast-title-label" class="broadcast-field">Title (optional)<input id="broadcast-title" type="text" maxlength="256" autocomplete="off"></label>
+        <label class="broadcast-field">Message<textarea id="broadcast-message" rows="4" maxlength="2048"></textarea></label>
+        <div class="broadcast-recipients-heading"><h3 id="broadcast-recipients-heading">People watching now</h3><button id="broadcast-toggle-all" class="settings-command" type="button" hidden>Select all / none</button></div>
+        <div id="broadcast-recipients" class="broadcast-recipients"></div>
+        <p id="broadcast-status" class="inline-message" role="status"></p>
+        <ol id="broadcast-results" class="broadcast-results"></ol>
+        <div class="dialog-actions"><button id="broadcast-close" class="settings-command" type="button">Close</button><button id="broadcast-send" class="settings-command" type="submit" disabled>Send</button></div>
+        <h3 class="broadcast-recent-heading">Recently sent</h3>
+        <ol id="broadcast-recent" class="broadcast-recent"></ol>
+      </form>
     </dialog>
 
     <nav class="bottom-tabs" aria-label="Monitor views">

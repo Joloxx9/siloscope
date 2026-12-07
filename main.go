@@ -101,6 +101,9 @@ type application struct {
 	network       *hostNetworkSampler
 	processes     *processSampler
 	notifications *notificationService
+	store         *store
+	mailer        *mailer
+	broadcast     broadcaster
 }
 
 func main() {
@@ -120,6 +123,19 @@ func main() {
 		if err := app.arr.open(strings.TrimSpace(os.Getenv("REPLACEMENT_DATA_DIR"))); err != nil {
 			log.Fatal(err)
 		}
+	}
+	if path := strings.TrimSpace(os.Getenv("DATABASE_PATH")); path != "" {
+		if app.store, err = openStore(path); err != nil {
+			log.Fatal("database could not be opened: ", err)
+		}
+		if err := app.store.recoverBroadcasts(context.Background()); err != nil {
+			log.Fatal("database could not be recovered: ", err)
+		}
+	} else {
+		log.Print("DATABASE_PATH is unset; broadcast history and email are disabled")
+	}
+	if app.mailer, err = mailerFromEnvironment(); err != nil {
+		log.Fatal(err)
 	}
 	if directory := strings.TrimSpace(os.Getenv("ACTIVITY_DATA_DIR")); directory != "" {
 		if err := app.activity.open(directory); err != nil {
@@ -315,6 +331,10 @@ func (a *application) routes() http.Handler {
 	mux.HandleFunc("GET /api/plex/poster", a.plexPoster)
 	mux.HandleFunc("GET /api/nodes", a.proxyJSON("nodes", "/api/v2/admin/nodes", a.config.cacheTTL))
 	mux.HandleFunc("GET /api/jobs", a.jobsJSON)
+	mux.HandleFunc("GET /api/broadcast", a.broadcastJSON)
+	mux.HandleFunc("GET /api/broadcast/{id}", a.broadcastStatus)
+	mux.HandleFunc("POST /api/broadcast/screen", a.broadcastScreen)
+	mux.HandleFunc("POST /api/broadcast/email", a.broadcastEmail)
 	mux.HandleFunc("GET /api/transcoder", a.transcoderSettings)
 	mux.HandleFunc("PUT /api/transcoder", a.transcoderSettings)
 	mux.HandleFunc("GET /api/restart-status", a.restartStatus)
