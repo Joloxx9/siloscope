@@ -104,6 +104,7 @@ type application struct {
 	store         *store
 	mailer        *mailer
 	broadcast     broadcaster
+	metrics       *metricRecorder
 }
 
 func main() {
@@ -131,8 +132,11 @@ func main() {
 		if err := app.store.recoverBroadcasts(context.Background()); err != nil {
 			log.Fatal("database could not be recovered: ", err)
 		}
+		if app.metrics, err = newMetricRecorder(app.store); err != nil {
+			log.Fatal(err)
+		}
 	} else {
-		log.Print("DATABASE_PATH is unset; broadcast history and email are disabled")
+		log.Print("DATABASE_PATH is unset; broadcast history, email and resource history are disabled")
 	}
 	if app.mailer, err = mailerFromEnvironment(); err != nil {
 		log.Fatal(err)
@@ -321,6 +325,7 @@ func (a *application) routes() http.Handler {
 		mux.HandleFunc("/api/library/", disabled)
 	}
 	mux.HandleFunc("GET /api/history", a.resourceHistoryJSON)
+	mux.HandleFunc("GET /api/metrics", a.metricsJSON)
 	mux.HandleFunc("GET /api/activity", a.activityJSON)
 	mux.HandleFunc("GET /api/processes", a.processCPUJSON)
 	mux.HandleFunc("GET /api/notifications", a.notificationsJSON)
@@ -427,6 +432,14 @@ func (a *application) captureResourceSample(ctx context.Context) {
 		Download:  download,
 		Upload:    upload,
 	}, time.Now())
+	if a.metrics != nil {
+		var values metricValues
+		values[metricCPU], values[metricMemory] = payload.System.CPU, memory
+		values[metricDownload], values[metricUpload] = download, upload
+		now := time.Now()
+		a.metrics.observe(ctx, metricHostSource, now, values)
+		a.recordNodeMetrics(ctx, now)
+	}
 }
 
 func (s *hostNetworkSampler) sample(now time.Time) (*float64, *float64) {

@@ -10,9 +10,34 @@ const SESSION_POLL_INTERVAL_MS = 15_000;
 const HISTORY_WINDOW_MS = 5 * 60_000;
 const MAX_POINTS = Math.ceil(HISTORY_WINDOW_MS / RESOURCE_POLL_INTERVAL_MS) + 1;
 const SVG_NS = "http://www.w3.org/2000/svg";
+const CHART_RANGES = [
+  ["live", "Live", 0],
+  ["1h", "1h", 60 * 60_000],
+  ["24h", "24h", 24 * 60 * 60_000],
+  ["7d", "7d", 7 * 24 * 60 * 60_000],
+  ["30d", "30d", 30 * 24 * 60 * 60_000],
+  ["90d", "90d", 90 * 24 * 60 * 60_000],
+];
+const RANGE_REFRESH_MS = 60_000;
+const CHART_RANGE_KEY = "siloscope.chartRange";
+
+function storedChartRange() {
+  try {
+    const value = window.localStorage.getItem(CHART_RANGE_KEY);
+    return CHART_RANGES.some(([key]) => key === value) ? value : "live";
+  } catch {
+    return "live";
+  }
+}
 
 const state = {
   chartMinutes: 5,
+  range: storedChartRange(),
+  rangeData: null,
+  rangeLoadedAt: 0,
+  rangeInFlight: false,
+  metricsAvailable: true,
+  nodeHistory: new Map(),
   cpu: [],
   memory: [],
   network: [],
@@ -103,9 +128,9 @@ function nextPaint() {
 }
 
 function redrawCharts() {
-  renderChart(elements.cpuChart, state.cpu, "#ee8b9d", elements.cpuRangeStart);
+  renderChart(elements.cpuChart, chartSeries("cpu"), "#ee8b9d", elements.cpuRangeStart);
   renderNetworkChart();
-  renderChart(elements.ramChart, state.memory, "#4bc7b1", elements.ramRangeStart);
+  renderChart(elements.ramChart, chartSeries("memory"), "#4bc7b1", elements.ramRangeStart);
 }
 
 function formatUpdatedTime(date) {
@@ -244,19 +269,41 @@ function historyLabel(duration) {
   return `${Math.max(1, Math.round(duration / 60_000))}m ago`;
 }
 
+function chartSeries(key) {
+  return state.range === "live" ? state[key] : state.rangeData?.[key] || [];
+}
+
+function rangeSpan(range = state.range) {
+  return CHART_RANGES.find(([key]) => key === range)?.[2] || 0;
+}
+
+// chartWindow returns the time span a chart covers: the last few minutes of
+// live samples, or the whole selected range from Siloscope's database.
+function chartWindow(points) {
+  const now = Date.now();
+  if (state.range !== "live") {
+    const hasData = points.some((point) => point.value !== null || point.download != null || point.upload != null);
+    return { now, start: now - rangeSpan(), label: hasData ? `${state.range} ago` : "No history yet", hasData };
+  }
+  const firstSample = points.find((point) => point.t >= now - HISTORY_WINDOW_MS);
+  const collectedDuration = firstSample ? Math.min(state.chartMinutes * 60_000, Math.max(0, now - firstSample.t)) : 0;
+  const displayDuration = Math.max(RESOURCE_POLL_INTERVAL_MS, collectedDuration);
+  return { now, start: now - displayDuration, label: firstSample ? historyLabel(collectedDuration) : "Starting now", hasData: !!firstSample };
+}
+
+function rangeDescription() {
+  return state.range === "live" ? `the last ${state.chartMinutes} minutes` : `the last ${state.range}`;
+}
+
 function renderChart(svg, points, color, rangeLabel) {
-  svg.setAttribute("aria-label", `${svg === elements.cpuChart ? "CPU" : "Memory"} usage over the last ${state.chartMinutes} minutes`);
+  svg.setAttribute("aria-label", `${svg === elements.cpuChart ? "CPU" : "Memory"} usage over ${rangeDescription()}`);
   svg.replaceChildren();
   for (const value of [0, 25, 50, 75, 100]) {
     const y = 170 - (value / 100) * 170;
     svg.append(svgElement("line", { x1: 0, y1: y, x2: 600, y2: y, class: value === 0 ? "chart-grid chart-baseline" : "chart-grid" }));
   }
 
-  const now = Date.now();
-  const firstSample = points.find((point) => point.t >= now - HISTORY_WINDOW_MS);
-  const collectedDuration = firstSample ? Math.min(state.chartMinutes * 60_000, Math.max(0, now - firstSample.t)) : 0;
-  const displayDuration = Math.max(RESOURCE_POLL_INTERVAL_MS, collectedDuration);
-  const start = now - displayDuration;
+  const { now, start, label } = chartWindow(points);
   const paths = seriesPaths(points, now, start);
   appendChartFill(svg, paths, color, "usage");
   for (const segment of paths) {
@@ -279,7 +326,7 @@ function renderChart(svg, points, color, rangeLabel) {
     }
   }
   svg.append(svgElement("rect", { x: 0, y: 0, width: 600, height: 170, class: "chart-hit-area" }));
-  rangeLabel.textContent = firstSample ? historyLabel(collectedDuration) : "Starting now";
+  rangeLabel.textContent = label;
   const view = chartViews.get(svg);
   if (view) {
     view.start = start;
@@ -291,23 +338,20 @@ function renderChart(svg, points, color, rangeLabel) {
 
 function renderNetworkChart() {
   const svg = elements.networkChart;
-  svg.setAttribute("aria-label", `System download and upload bandwidth over the last ${state.chartMinutes} minutes`);
+  svg.setAttribute("aria-label", `System download and upload bandwidth over ${rangeDescription()}`);
   svg.replaceChildren();
   for (const value of [0, 25, 50, 75, 100]) {
     const y = 170 - (value / 100) * 170;
     svg.append(svgElement("line", { x1: 0, y1: y, x2: 600, y2: y, class: value === 0 ? "chart-grid chart-baseline" : "chart-grid" }));
   }
 
-  const now = Date.now();
-  const firstSample = state.network.find((point) => point.t >= now - HISTORY_WINDOW_MS);
-  const collectedDuration = firstSample ? Math.min(state.chartMinutes * 60_000, Math.max(0, now - firstSample.t)) : 0;
-  const displayDuration = Math.max(RESOURCE_POLL_INTERVAL_MS, collectedDuration);
-  const start = now - displayDuration;
-  const visible = state.network.filter((point) => point.t >= start && point.t <= now);
+  const series = chartSeries("network");
+  const { now, start, label } = chartWindow(series);
+  const visible = series.filter((point) => point.t >= start && point.t <= now);
   const maximum = bandwidthCeiling(visible);
 
   for (const [key, color] of [["download", "#79b8ed"], ["upload", "#e6bd72"]]) {
-    const paths = seriesPaths(state.network, now, start, maximum, key);
+    const paths = seriesPaths(series, now, start, maximum, key);
     appendChartFill(svg, paths, color, key);
     for (const segment of paths) {
       svg.append(svgElement("path", { d: smoothPath(segment), class: "chart-line", stroke: color }));
@@ -317,7 +361,7 @@ function renderNetworkChart() {
   svg.append(svgElement("rect", { x: 0, y: 0, width: 600, height: 170, class: "chart-hit-area" }));
   elements.networkScaleMax.textContent = formatBandwidth(maximum, true);
   elements.networkScaleMid.textContent = formatBandwidth(maximum / 2, true);
-  elements.networkRangeStart.textContent = firstSample ? historyLabel(collectedDuration) : "Starting now";
+  elements.networkRangeStart.textContent = label;
 
   const view = chartViews.get(svg);
   if (view) {
@@ -330,6 +374,12 @@ function renderNetworkChart() {
 }
 
 function formatSampleTime(timestamp) {
+  if (state.range !== "live") {
+    const options = rangeSpan() > 24 * 60 * 60_000
+      ? { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }
+      : { hour: "numeric", minute: "2-digit" };
+    return new Intl.DateTimeFormat(undefined, options).format(new Date(timestamp));
+  }
   return new Intl.DateTimeFormat(undefined, {
     hour: "numeric",
     minute: "2-digit",
@@ -590,16 +640,16 @@ function showResourceSample(payload, hostCPU = null) {
   setLiveReadout(elements.ramChart, ramValue, ramDetail);
   showDisks(system.disks);
 
-  renderChart(elements.cpuChart, state.cpu, "#ee8b9d", elements.cpuRangeStart);
-  renderChart(elements.ramChart, state.memory, "#4bc7b1", elements.ramRangeStart);
+  renderChart(elements.cpuChart, chartSeries("cpu"), "#ee8b9d", elements.cpuRangeStart);
+  renderChart(elements.ramChart, chartSeries("memory"), "#4bc7b1", elements.ramRangeStart);
 }
 
 function recordResourceGap() {
   const now = Date.now();
   appendSample(state.cpu, { t: now, value: null });
   appendSample(state.memory, { t: now, value: null });
-  renderChart(elements.cpuChart, state.cpu, "#ee8b9d", elements.cpuRangeStart);
-  renderChart(elements.ramChart, state.memory, "#4bc7b1", elements.ramRangeStart);
+  renderChart(elements.cpuChart, chartSeries("cpu"), "#ee8b9d", elements.cpuRangeStart);
+  renderChart(elements.ramChart, chartSeries("memory"), "#4bc7b1", elements.ramRangeStart);
 }
 
 function elementWithClass(tag, className, text) {
@@ -1028,6 +1078,10 @@ function createNodeCard(node) {
   }
 
   card.append(header, route, stats, elementWithClass("div", "node-resources", nodeResourceSummary(node)));
+  if (state.metricsAvailable) {
+    card.append(createNodeHistory(node));
+    void loadNodeHistory(node);
+  }
   return card;
 }
 
@@ -1112,6 +1166,153 @@ async function loadResourceHistory() {
     );
   }
   redrawCharts();
+}
+
+function optionalMetric(value) {
+  return value === null || value === undefined || !Number.isFinite(Number(value)) ? null : Number(value);
+}
+
+async function fetchMetrics(source, range) {
+  const response = await fetch(`/api/metrics?source=${encodeURIComponent(source)}&range=${encodeURIComponent(range)}`, {
+    cache: "no-store",
+    headers: { Accept: "application/json" },
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (response.status === 503) {
+    state.metricsAvailable = false;
+    renderRangePickers();
+    throw new Error("Resource history is disabled");
+  }
+  if (!response.ok) throw new Error(`/api/metrics returned ${response.status}`);
+  const payload = await response.json();
+  return Array.isArray(payload?.samples) ? payload.samples.filter((sample) => Number.isFinite(Number(sample.t))) : [];
+}
+
+async function loadRangeHistory(force = false) {
+  if (state.range === "live" || state.rangeInFlight) return;
+  if (!force && state.rangeData?.range === state.range && Date.now() - state.rangeLoadedAt < RANGE_REFRESH_MS) return;
+  const range = state.range;
+  state.rangeInFlight = true;
+  try {
+    const samples = await fetchMetrics("host", range);
+    if (range !== state.range) return;
+    state.rangeData = {
+      range,
+      cpu: samples.map((sample) => ({ t: Number(sample.t), value: optionalMetric(sample.cpu_pct) === null ? null : validPercent(Number(sample.cpu_pct)) })),
+      memory: samples.map((sample) => ({ t: Number(sample.t), value: optionalMetric(sample.mem_pct) === null ? null : validPercent(Number(sample.mem_pct)) })),
+      network: samples.map((sample) => ({ t: Number(sample.t), download: optionalMetric(sample.net_rx_bps), upload: optionalMetric(sample.net_tx_bps) })),
+    };
+    state.rangeLoadedAt = Date.now();
+    redrawCharts();
+  } finally {
+    state.rangeInFlight = false;
+  }
+}
+
+function renderRangePickers() {
+  for (const picker of document.querySelectorAll(".range-picker")) {
+    picker.hidden = !state.metricsAvailable;
+    if (picker.childElementCount === 0) {
+      for (const [key, label] of CHART_RANGES) {
+        const button = elementWithClass("button", "range-option", label);
+        button.type = "button";
+        button.dataset.range = key;
+        button.title = key === "live" ? "Last few minutes, every 5 seconds" : `Last ${key} from Siloscope's history`;
+        button.addEventListener("click", () => void selectChartRange(key));
+        picker.append(button);
+      }
+    }
+    for (const button of picker.children) button.setAttribute("aria-pressed", String(button.dataset.range === state.range));
+  }
+}
+
+async function selectChartRange(range) {
+  if (range === state.range) return;
+  state.range = range;
+  try {
+    window.localStorage.setItem(CHART_RANGE_KEY, range);
+  } catch {
+    // Remembering the range is only a convenience.
+  }
+  renderRangePickers();
+  for (const svg of chartViews.keys()) stopScrub(svg);
+  redrawCharts();
+  renderNodes();
+  try {
+    await loadRangeHistory(true);
+  } catch {
+    redrawCharts();
+  }
+}
+
+function nodeHistoryRange() {
+  return state.range === "live" ? "1h" : state.range;
+}
+
+async function loadNodeHistory(node) {
+  const id = String(node.id);
+  const range = nodeHistoryRange();
+  const cached = state.nodeHistory.get(id);
+  if (!state.metricsAvailable || cached?.loading || (cached?.range === range && Date.now() - cached.loadedAt < RANGE_REFRESH_MS)) return;
+  state.nodeHistory.set(id, { ...cached, loading: true });
+  try {
+    const samples = await fetchMetrics(`node:${id}`, range);
+    state.nodeHistory.set(id, { range, samples, loadedAt: Date.now(), loading: false });
+  } catch {
+    state.nodeHistory.set(id, { ...cached, loading: false, loadedAt: Date.now() });
+    return;
+  }
+  const chart = elements.nodes.querySelector(`.node-card[data-node-id="${CSS.escape(id)}"] .node-history`);
+  if (chart) chart.replaceWith(createNodeHistory(node));
+}
+
+const NODE_SERIES = [
+  ["cpu_pct", "CPU", "#ee8b9d"],
+  ["mem_pct", "RAM", "#4bc7b1"],
+  ["gpu_pct", "GPU", "#79b8ed"],
+];
+
+// createNodeHistory draws CPU, RAM and GPU for the selected range, with red
+// marks along the bottom where the node was unhealthy or unreachable.
+function createNodeHistory(node) {
+  const wrapper = elementWithClass("div", "node-history");
+  const range = nodeHistoryRange();
+  const history = state.nodeHistory.get(String(node.id));
+  const legend = elementWithClass("div", "node-history-legend");
+  for (const [, label, color] of NODE_SERIES) {
+    const item = elementWithClass("span", "node-history-key", label);
+    item.style.setProperty("--key-color", color);
+    legend.append(item);
+  }
+  legend.append(elementWithClass("span", "node-history-range", `Last ${range}`));
+  const svg = svgElement("svg", { class: "node-chart", viewBox: "0 0 600 170", preserveAspectRatio: "none", role: "img", "aria-label": `${node.name || "Node"} CPU, RAM and GPU over the last ${range}` });
+  for (const value of [0, 50, 100]) {
+    const y = 170 - (value / 100) * 170;
+    svg.append(svgElement("line", { x1: 0, y1: y, x2: 600, y2: y, class: value === 0 ? "chart-grid chart-baseline" : "chart-grid" }));
+  }
+  const samples = history?.range === range ? history.samples : [];
+  const now = Date.now();
+  const start = now - rangeSpan(range);
+  for (const [key, , color] of NODE_SERIES) {
+    const points = samples.map((sample) => {
+      const value = optionalMetric(sample[key]);
+      return { t: Number(sample.t), value: value === null ? null : validPercent(value) };
+    });
+    for (const segment of seriesPaths(points, now, start)) {
+      svg.append(svgElement("path", { d: smoothPath(segment), class: "chart-line", stroke: color }));
+    }
+  }
+  const step = samples.length > 1 ? Math.max(1, Number(samples[1].t) - Number(samples[0].t)) : 60_000;
+  for (const sample of samples) {
+    const healthy = optionalMetric(sample.healthy);
+    if (healthy === null || healthy >= 0.5) continue;
+    const x = ((Number(sample.t) - start) / Math.max(1, now - start)) * 600;
+    const width = Math.max(2, (step / Math.max(1, now - start)) * 600);
+    svg.append(svgElement("rect", { x, y: 162, width, height: 8, class: "node-chart-down" }));
+  }
+  wrapper.append(legend, svg);
+  if (!samples.length) wrapper.append(elementWithClass("p", "node-history-empty", history?.loading === false ? "No history yet" : "Loading history"));
+  return wrapper;
 }
 
 function noteSuccess() {
@@ -1215,6 +1416,7 @@ async function refreshResources() {
       fetchJSON("/api/resources"),
       loadResourceHistory(),
       fetchJSON("/api/processes"),
+      loadRangeHistory(),
     ]);
     const hostCPU = showProcesses(processes.status === "fulfilled" ? processes.value : null);
     if (resources.status === "rejected") throw resources.reason;
@@ -1342,8 +1544,9 @@ for (const button of elements.tabButtons) {
 setupChartScrubbing(elements.cpuChart, elements.cpuValue, elements.cpuDetail);
 setupChartScrubbing(elements.ramChart, elements.ramValue, elements.ramDetail);
 setupNetworkChartScrubbing();
-renderChart(elements.cpuChart, state.cpu, "#ee8b9d", elements.cpuRangeStart);
-renderChart(elements.ramChart, state.memory, "#4bc7b1", elements.ramRangeStart);
+renderRangePickers();
+renderChart(elements.cpuChart, chartSeries("cpu"), "#ee8b9d", elements.cpuRangeStart);
+renderChart(elements.ramChart, chartSeries("memory"), "#4bc7b1", elements.ramRangeStart);
 renderNetworkChart();
 
 async function initialize() {

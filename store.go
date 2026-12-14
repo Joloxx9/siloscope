@@ -14,7 +14,7 @@ import (
 
 // store is Siloscope's own SQLite database. Silo keeps playback history and
 // statistics itself, so this holds only what Siloscope creates: sent
-// broadcasts and, later, its own alert rules and settings.
+// broadcasts, settings and the resource history Silo does not keep.
 type store struct {
 	db *sql.DB
 }
@@ -46,6 +46,21 @@ var storeMigrations = []string{
 		value TEXT NOT NULL,
 		updated_at INTEGER NOT NULL
 	);`,
+	`CREATE TABLE metric_samples (
+		source TEXT NOT NULL,
+		resolution INTEGER NOT NULL CHECK (resolution IN (60, 3600)),
+		t INTEGER NOT NULL,
+		cpu_pct REAL,
+		mem_pct REAL,
+		net_rx_bps REAL,
+		net_tx_bps REAL,
+		gpu_pct REAL,
+		jobs REAL,
+		egress_kbps REAL,
+		healthy REAL,
+		samples INTEGER NOT NULL,
+		PRIMARY KEY (source, resolution, t)
+	) WITHOUT ROWID;`,
 }
 
 func openStore(path string) (*store, error) {
