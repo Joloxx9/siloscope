@@ -126,7 +126,7 @@ func main() {
 	if databasePath != "" {
 		// One database holds everything Siloscope records.
 		if database, err = openStore(databasePath); err != nil {
-			log.Fatal("database could not be opened: ", err)
+			log.Fatal("database could not be opened: ", err, unwritableDirectoryHint(filepath.Dir(databasePath)))
 		}
 		if err := connections.load(context.Background(), database); err != nil {
 			log.Fatal("connection settings could not be read: ", err)
@@ -828,4 +828,17 @@ func staticRoot() fs.FS {
 		panic(err)
 	}
 	return content
+}
+
+// unwritableDirectoryHint explains the usual cause of a failed database open:
+// a data directory the container's user cannot write, such as one Docker
+// created as root for a bind mount. SQLite reports it only as error 14.
+func unwritableDirectoryHint(dir string) string {
+	probe, err := os.CreateTemp(dir, ".write-check-*")
+	if err == nil {
+		probe.Close()
+		os.Remove(probe.Name())
+		return ""
+	}
+	return fmt.Sprintf("\n%s is not writable by user %d:%d (%v). Give that user the directory, for example on the host: chown -R %d:%d <host folder mounted at %s>", dir, os.Getuid(), os.Getgid(), err, os.Getuid(), os.Getgid(), dir)
 }
