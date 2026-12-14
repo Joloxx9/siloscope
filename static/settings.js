@@ -349,7 +349,9 @@
     if (focusKey) options.querySelector(`[data-order="${focusKey}"]`)?.focus();
   }
 
-  for (const [key, definition] of Object.entries({ appearance: { label: "Appearance" }, ...model.groups, navigation: { label: "Navigation" }, transcoder: { label: "Transcoder" }, notifications: { label: "Notifications" } })) {
+  // Groups with their own forms instead of display preferences.
+  const formGroups = new Set(["connections", "transcoder", "notifications"]);
+  for (const [key, definition] of Object.entries({ connections: { label: "Connections" }, appearance: { label: "Appearance" }, ...model.groups, navigation: { label: "Navigation" }, transcoder: { label: "Transcoder" }, notifications: { label: "Notifications" } })) {
     const button = make("button", "settings-menu-item");
     button.type = "button";
     const arrow = make("span", "", "\u203a");
@@ -362,9 +364,10 @@
       editor.hidden = false;
       const heading = document.getElementById("settings-group-heading");
       heading.textContent = definition.label;
-      document.getElementById("reset-tab-settings").hidden = key === "transcoder" || key === "notifications";
-      document.getElementById("reset-settings").hidden = key === "transcoder" || key === "notifications";
-      if (key === "transcoder") TranscoderSettings.open(options, status);
+      document.getElementById("reset-tab-settings").hidden = formGroups.has(key);
+      document.getElementById("reset-settings").hidden = formGroups.has(key);
+      if (key === "connections") ConnectionSettings.open(options, status);
+      else if (key === "transcoder") TranscoderSettings.open(options, status);
       else if (key === "notifications") NotificationSettings.open(options, status);
       else renderOptions();
       heading.focus();
@@ -375,6 +378,11 @@
     if (activeGroup === "notifications") {
       if (!await NotificationSettings.canLeave() || activeGroup !== "notifications") return;
       NotificationSettings.leave();
+      status.textContent = "";
+    }
+    if (activeGroup === "connections") {
+      if (!ConnectionSettings.canLeave()) return;
+      ConnectionSettings.leave();
       status.textContent = "";
     }
     if (activeGroup === "transcoder") {
@@ -391,10 +399,10 @@
   document.getElementById("reset-settings").addEventListener("click", () => {
     preferences = model.normalize(null);
     commit();
-    if (activeGroup && activeGroup !== "transcoder" && activeGroup !== "notifications") renderOptions();
+    if (activeGroup && !formGroups.has(activeGroup)) renderOptions();
   });
   document.getElementById("reset-tab-settings").addEventListener("click", () => {
-    if (!activeGroup || activeGroup === "transcoder" || activeGroup === "notifications") return;
+    if (!activeGroup || formGroups.has(activeGroup)) return;
     for (const [key, , , , defaultValue = true] of model.groups[activeGroup]?.options || []) preferences.visibility[`${activeGroup}.${key}`] = defaultValue;
     if (activeGroup === "navigation") {
       preferences.navOrder = [...model.navOrder];
@@ -418,7 +426,7 @@
     if (event.key !== model.storageKey && event.key !== null) return;
     preferences = model.load(storage);
     apply();
-    if (activeGroup && activeGroup !== "transcoder" && activeGroup !== "notifications") renderOptions();
+    if (activeGroup && !formGroups.has(activeGroup)) renderOptions();
   });
   window.addEventListener("history-filter-change", event => {
     preferences.historyFilter = model.normalize({ historyFilter: event.detail }).historyFilter;

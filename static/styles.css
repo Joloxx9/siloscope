@@ -2038,3 +2038,24 @@ button.stats-added-body:focus-visible { outline: 2px solid var(--primary); outli
 .stats-heat-legend > span:last-child { margin-left: 2px; }
 .stats-heat-swatch { width: 11px; height: 11px; border-radius: 3px; }
 .stats-heat-swatch.empty { background: var(--hairline-strong); opacity: 0.45; }
+
+/* Connections (Settings → Connections and first-start setup) */
+.connection-form { display: grid; gap: 8px; min-width: 0; }
+.connection-field { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.connection-group .connection-field:last-child { border-bottom: 0; }
+.connection-label { min-width: 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.connection-field input:not([type="checkbox"]), .connection-field select {
+  grid-column: 1 / -1; width: 100%; min-width: 0; min-height: 44px; padding: 8px 10px;
+  border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; font-size: 16px;
+}
+.connection-field input[type="checkbox"] { grid-column: 2; grid-row: 1; width: 22px; height: 22px; accent-color: var(--primary); }
+.connection-field :disabled { opacity: 0.55; }
+.connection-field :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.connection-clear { grid-column: 2; grid-row: 1; min-height: 32px; padding: 0 4px; border: 0; background: transparent; color: var(--primary); font: inherit; font-size: 13px; cursor: pointer; }
+.connection-help { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.connection-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 8px; }
+.connection-actions .restart-now { width: auto; padding: 8px 14px; }
+.connection-actions .settings-command { margin-left: 0; padding-left: 0; text-align: left; }
+.connection-problem { margin: 0; color: var(--warning); font-size: 13px; overflow-wrap: anywhere; }
+.connection-status { margin: 0; overflow-wrap: anywhere; }
+.setup-card .connection-group legend { padding-top: 8px; }

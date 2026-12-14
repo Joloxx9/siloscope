@@ -1,14 +1,16 @@
 services:
   silo-monitor:
-    image: ghcr.io/neilmc78/silo-monitor:latest
+    image: ghcr.io/joloxx9/silo-monitor:latest
     pull_policy: always
     restart: unless-stopped
     environment:
-      SILO_URL: ${SILO_URL:?Set SILO_URL in .env}
-      SILO_API_KEY: ${SILO_API_KEY:?Set SILO_API_KEY in .env}
+      # Every connection below can instead be set in Siloscope: leave a variable
+      # empty and use the first-start setup page or Settings → Connections.
+      SILO_URL: ${SILO_URL:-}
+      SILO_API_KEY: ${SILO_API_KEY:-}
       IGNORE_USERS: ${IGNORE_USERS:-}
       SILO_MONITOR_API_KEY: ${SILO_MONITOR_API_KEY:-}
-      AUTH_MODE: ${AUTH_MODE:-silo}
+      AUTH_MODE: ${AUTH_MODE:-}
       # A proxy on the host reaches the container from Docker's gateway address.
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.0/8,::1/128,172.16.0.0/12}
       SILO_LAUNCH_SECRET: ${SILO_LAUNCH_SECRET:-}
@@ -16,16 +18,17 @@ services:
       PLEX_TOKEN: ${PLEX_TOKEN:-}
       IFD_URL: ${IFD_URL:-}
       IFD_API_KEY: ${IFD_API_KEY:-}
-      LIBRARY_ENABLED: ${LIBRARY_ENABLED:-false}
+      LIBRARY_ENABLED: ${LIBRARY_ENABLED:-}
       SONARR_URL: ${SONARR_URL:-}
       SONARR_API_KEY: ${SONARR_API_KEY:-}
       RADARR_URL: ${RADARR_URL:-}
       RADARR_API_KEY: ${RADARR_API_KEY:-}
-      ARR_REPLACEMENTS_ENABLED: ${ARR_REPLACEMENTS_ENABLED:-false}
+      ARR_REPLACEMENTS_ENABLED: ${ARR_REPLACEMENTS_ENABLED:-}
       REPLACEMENT_DATA_DIR: /data/replacements
       PUSH_CONTACT: ${PUSH_CONTACT:-}
       PUSH_DATA_DIR: /data/push
       ACTIVITY_DATA_DIR: /data/activity
+      DATABASE_PATH: /data/siloscope.db
       LISTEN_ADDR: :8080
       GOMAXPROCS: "1"
       GOMEMLIMIT: 32MiB

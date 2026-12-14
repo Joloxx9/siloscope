@@ -82,7 +82,7 @@ Run Siloscope on the machine that runs Silo. It can then reach Silo over Silo's 
 1. Clone the repository on the Silo host and create the environment file:
 
    ```sh
-   git clone https://github.com/neilmc78/siloscope /opt/siloscope && cd /opt/siloscope
+   git clone https://github.com/Joloxx9/siloscope /opt/siloscope && cd /opt/siloscope
    cp .env.example .env && chmod 600 .env
    ```
 
@@ -134,7 +134,7 @@ Set `SILO_URL`, `SILO_API_KEY`, and `HOST_NETWORK_INTERFACE` in your stack's env
 ```yaml
 services:
    silo-monitor:
-      image: ghcr.io/neilmc78/silo-monitor:latest
+      image: ghcr.io/joloxx9/silo-monitor:latest
       pull_policy: always
       restart: unless-stopped
       environment:
@@ -209,7 +209,7 @@ Each version tag (`v*`) publishes static Linux binaries for AMD64 and ARM64 on t
 ```sh
 VERSION=v0.1.0   # a tag from the Releases page
 ARCH=amd64       # or arm64
-BASE=https://github.com/neilmc78/siloscope/releases/download/$VERSION
+BASE=https://github.com/Joloxx9/siloscope/releases/download/$VERSION
 
 useradd --system --no-create-home --shell /usr/sbin/nologin siloscope
 wget -O /usr/local/bin/siloscope "$BASE/siloscope-linux-$ARCH" && chmod 755 /usr/local/bin/siloscope
@@ -247,7 +247,7 @@ If an authenticating reverse proxy already guards Siloscope, set `AUTH_MODE=none
 
 A small Silo plugin adds **Siloscope** under **Plugin Apps** in Silo's admin sidebar, and can sign you in to Siloscope with one click. It doesn't change Silo itself.
 
-1. From the [latest release](https://github.com/neilmc78/siloscope/releases/latest), download `siloscope-silo-plugin-linux-amd64` (or `-arm64`) to match the machine Silo runs on.
+1. From the [latest release](https://github.com/Joloxx9/siloscope/releases/latest), download `siloscope-silo-plugin-linux-amd64` (or `-arm64`) to match the machine Silo runs on.
 2. In Silo, go to **Admin → Integrations → Plugins**, upload the file, and open **Siloscope**.
 3. Enter the address you use to open Siloscope in a browser, for example `https://silo.example.ts.net:8443`.
 4. For one-click sign-in, open **Settings → Open from Silo** in Siloscope, press **Copy**, paste the secret into **Launch secret** in Silo, and press **Save**.
@@ -282,6 +282,17 @@ Without the monitoring key, live Silo plays are picked up by a 15-second poll in
 
 ## Configuration
 
+### Set up in the app
+
+Siloscope can be configured entirely from its own pages. Start it with only `DATABASE_PATH` (already set in the image as `/data/siloscope.db`) and open it in a browser: a setup page asks for the Silo address, an administrator API key and the sign-in mode. It also asks for a one-time setup code that Siloscope prints in its container log (`Open it in a browser and enter setup code ABCD-EFGH`), so nobody else on the network can claim an unconfigured Siloscope. Siloscope checks the key with Silo before saving.
+
+Afterwards, **Settings → Connections** edits every connection: Silo, sign-in, email, push notifications, InfiniDysk, Sonarr and Radarr, Plex, ignored users and resource history retention. Saving checks the values the way startup does, stores them in the database and restarts Siloscope in place to apply them; a value Siloscope would refuse to start with is never saved.
+
+A variable set in the container environment always wins and shows read-only. To move an existing install to in-app settings, use **Copy environment values into Siloscope**, then remove those variables from the container and recreate it. Secrets are stored in the database as written, like in `.env`, and are never sent back to the browser; protect the data volume accordingly. Deployment settings (`DATABASE_PATH`, `LISTEN_ADDR`, data directories, `HOST_PROC_DIR`, `HOST_NETWORK_STATS_DIR`) stay in the environment.
+
+### Environment variables
+
+
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `SILO_URL` | required | Silo base URL reachable by the monitor container |
@@ -307,10 +318,10 @@ Without the monitoring key, live Silo plays are picked up by a 15-second poll in
 | `HOST_NETWORK_STATS_DIR` | unset | Host network statistics path; supplied by the network override |
 | `HOST_PROC_DIR` | unset | Host process statistics path; supplied by the process override |
 | `PUSH_CONTACT` | unset | Enables Web Push when set to a real `mailto:` address or HTTPS contact URL |
-| `PUSH_DATA_DIR` | `/data/push` in Compose | Persistent notification data; required when push is enabled |
+| `PUSH_DATA_DIR` | `/data/push` in Compose | Persistent notification data; defaults to `push` next to the database |
 | `ACTIVITY_DATA_DIR` | `/data/activity` in Docker/Compose | Playback history database (`siloscope.db`); set explicitly for standalone binaries |
 
-The image is published for AMD64 and ARM64 at `ghcr.io/neilmc78/silo-monitor`. Every merge to `main` is released automatically as the next patch version, with release binaries and the Silo plugin attached; its release notes say whether the plugin changed. A pull request titled with `[minor]` or `[major]` bumps that part of the version instead. Changes to docs, tests or workflows alone make no release.
+The image is published for AMD64 and ARM64 at `ghcr.io/joloxx9/silo-monitor`. Every merge to `main` is released automatically as the next patch version, with release binaries and the Silo plugin attached; its release notes say whether the plugin changed. A pull request titled with `[minor]` or `[major]` bumps that part of the version instead. Changes to docs, tests or workflows alone make no release.
 
 To ignore users, set `IGNORE_USERS=alex,bob` in `.env` (or `IGNORE_USERS=alex` for one user) and recreate the monitor after changing it. Use account usernames, not Silo profile names. Matching sessions are excluded from playback, new history, and playback/transcode alerts. Existing saved history is hidden, not deleted, and becomes visible again if the username is removed from the list. Leave the variable empty to include everyone. This only filters Siloscope; it does not stop playback or change Silo/Plex accounts.
 

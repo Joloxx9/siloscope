@@ -109,15 +109,45 @@ type application struct {
 	mailer        *mailer
 	broadcast     broadcaster
 	metrics       *metricRecorder
+	connections   *connectionState
 }
 
 func main() {
+	// Connection settings saved in the app are applied before the
+	// configuration is read; the container environment still wins.
+	connections := captureConnectionState()
+	activityDir := strings.TrimSpace(os.Getenv("ACTIVITY_DATA_DIR"))
+	databasePath := strings.TrimSpace(os.Getenv("DATABASE_PATH"))
+	if databasePath == "" && activityDir != "" {
+		databasePath = filepath.Join(activityDir, "siloscope.db")
+	}
+	var database *store
+	var err error
+	if databasePath != "" {
+		// One database holds everything Siloscope records.
+		if database, err = openStore(databasePath); err != nil {
+			log.Fatal("database could not be opened: ", err)
+		}
+		if err := connections.load(context.Background(), database); err != nil {
+			log.Fatal("connection settings could not be read: ", err)
+		}
+	}
+
 	cfg, err := loadConfig()
 	if err != nil {
-		log.Fatal(err)
+		if database == nil {
+			log.Fatal(err)
+		}
+		address := strings.TrimSpace(os.Getenv("LISTEN_ADDR"))
+		if address == "" {
+			address = defaultAddress
+		}
+		runSetup(connections, address, err.Error())
+		return
 	}
 
 	app := newApplication(cfg)
+	app.connections = connections
 	if enabled := strings.TrimSpace(os.Getenv("ARR_REPLACEMENTS_ENABLED")); cfg.libraryEnabled && enabled != "" && enabled != "false" {
 		if enabled != "true" {
 			log.Fatal("ARR_REPLACEMENTS_ENABLED must be true or false")
@@ -129,17 +159,8 @@ func main() {
 			log.Fatal(err)
 		}
 	}
-	// One database holds everything Siloscope records. DATABASE_PATH names it;
-	// without it, the file sits in ACTIVITY_DATA_DIR as it did before.
-	activityDir := strings.TrimSpace(os.Getenv("ACTIVITY_DATA_DIR"))
-	databasePath := strings.TrimSpace(os.Getenv("DATABASE_PATH"))
-	if databasePath == "" && activityDir != "" {
-		databasePath = filepath.Join(activityDir, "siloscope.db")
-	}
-	if databasePath != "" {
-		if app.store, err = openStore(databasePath); err != nil {
-			log.Fatal("database could not be opened: ", err)
-		}
+	if database != nil {
+		app.store = database
 		defer app.store.close()
 		if err := app.store.recoverBroadcasts(context.Background()); err != nil {
 			log.Fatal("database could not be recovered: ", err)
@@ -155,17 +176,19 @@ func main() {
 			log.Fatal("poster cache could not be initialized: ", err)
 		}
 	} else {
-		log.Print("DATABASE_PATH is unset; playback history, statistics, broadcasts and resource history are disabled")
+		log.Print("DATABASE_PATH is unset; playback history, statistics, broadcasts, resource history and in-app settings are disabled")
 	}
 	if app.mailer, err = mailerFromEnvironment(); err != nil {
 		log.Fatal(err)
 	}
 	if contact := strings.TrimSpace(os.Getenv("PUSH_CONTACT")); contact != "" {
-		contactURL, err := url.Parse(contact)
-		if err != nil || (contactURL.Scheme != "mailto" && contactURL.Scheme != "https") || (contactURL.Scheme == "mailto" && !strings.Contains(contactURL.Opaque, "@")) || (contactURL.Scheme == "https" && contactURL.Host == "") {
-			log.Fatal("PUSH_CONTACT must be a mailto address or HTTPS contact URL")
+		if err := validatePushContact(contact); err != nil {
+			log.Fatal(err)
 		}
 		directory := strings.TrimSpace(os.Getenv("PUSH_DATA_DIR"))
+		if directory == "" && databasePath != "" {
+			directory = filepath.Join(filepath.Dir(databasePath), "push")
+		}
 		if directory == "" {
 			log.Fatal("PUSH_DATA_DIR is required when PUSH_CONTACT is set")
 		}
@@ -366,6 +389,9 @@ func (a *application) routes() http.Handler {
 	}
 	mux.HandleFunc("GET /api/history", a.resourceHistoryJSON)
 	mux.HandleFunc("GET /api/metrics", a.metricsJSON)
+	mux.HandleFunc("GET /api/connections", a.connectionsJSON)
+	mux.HandleFunc("PUT /api/connections", a.connectionsJSON)
+	mux.HandleFunc("POST /api/connections/adopt", a.adoptConnections)
 	mux.HandleFunc("GET /api/activity", a.activityJSON)
 	mux.HandleFunc("GET /api/people", a.peopleJSON)
 	mux.HandleFunc("GET /api/library-usage", a.libraryUsageJSON)
