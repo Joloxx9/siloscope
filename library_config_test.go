@@ -13,7 +13,7 @@ import (
 func TestLibraryConfig(t *testing.T) {
 	t.Setenv("SILO_URL", "http://silo:8080")
 	t.Setenv("SILO_API_KEY", "test-key")
-	for _, key := range []string{"PLEX_URL", "PLEX_TOKEN", "IFD_URL", "IFD_API_KEY", "RADARR_URL", "RADARR_API_KEY"} {
+	for _, key := range []string{"IFD_URL", "IFD_API_KEY", "RADARR_URL", "RADARR_API_KEY"} {
 		t.Setenv(key, "")
 	}
 	t.Setenv("SONARR_URL", "not a URL")

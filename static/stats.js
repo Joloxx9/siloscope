@@ -1,6 +1,6 @@
 "use strict";
 
-// Stats tab: watch statistics across Silo and Plex, an overview and a page per
+// Stats tab: Silo watch statistics, an overview and a page per
 // person. Data comes from /api/stats and /api/stats/users; charts are plain SVG.
 const MonitorStats = (() => {
   const root = document.getElementById("stats-root");
@@ -16,7 +16,6 @@ const MonitorStats = (() => {
   readColors();
   const METHOD_LABELS = { direct_play: "Direct play", direct_stream: "Direct stream", transcode: "Transcode" };
   const RANGES = [["7d", "Week"], ["30d", "Month"], ["365d", "Year"], ["all", "All"]];
-  const SOURCES = [["all", "All"], ["silo", "Silo"], ["plex", "Plex"]];
   const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 
@@ -565,7 +564,6 @@ const MonitorStats = (() => {
     }
     bar.append(
       group("Period", RANGES, state.range, value => { state.range = value; load(); }),
-      group("Server", SOURCES, state.source, value => { state.source = value; load(); }),
     );
     return bar;
   }
@@ -807,7 +805,7 @@ const MonitorStats = (() => {
         const avatar = make("span", "stats-avatar", (user.name || "?").trim().charAt(0).toUpperCase());
         const copy = make("span", "stats-user-copy");
         copy.append(make("strong", "", user.name));
-        copy.append(make("span", "stats-muted", `${user.sources.map(source => source === "silo" ? "Silo" : "Plex").join(" + ")} · ${plural(user.devices, "device")} · ${plural(user.titles, "title")}`));
+        copy.append(make("span", "stats-muted", `${plural(user.devices, "device")} · ${plural(user.titles, "title")}`));
         const figures = make("span", "stats-user-figures");
         figures.append(make("strong", "", plural(user.plays, "play")), make("span", "stats-muted", duration(user.watch_seconds)), make("span", "stats-muted", relative(user.last_active)));
         button.append(avatar, copy, figures);
@@ -962,15 +960,15 @@ const MonitorStats = (() => {
     for (const account of person.accounts) {
       const row = make("li", "stats-account");
       const copy = make("span", "stats-recent-copy");
-      copy.append(make("strong", "", `${account.source === "silo" ? "Silo" : "Plex"} · ${account.display_name || account.username || account.external_id}`));
-      const details = [account.email, account.plex_identity ? "Plex identity" : "", account.link_method === "manual" ? "Linked by hand" : ""].filter(Boolean).join(" · ");
+      copy.append(make("strong", "", `${account.display_name || account.username || account.external_id}`));
+      const details = [account.email, account.link_method === "manual" ? "Linked by hand" : ""].filter(Boolean).join(" · ");
       if (details) copy.append(make("span", "stats-muted", details));
       const side = make("span", "stats-account-side");
       side.append(make("span", "stats-muted", `Last active ${relative(account.last_seen)}`));
       if (person.accounts.length > 1) {
         const unlink = make("button", "stats-text-button", "Unlink");
         unlink.type = "button";
-        unlink.setAttribute("aria-label", `Unlink ${account.source === "silo" ? "Silo" : "Plex"} account ${account.display_name || account.username || account.external_id}`);
+        unlink.setAttribute("aria-label", `Unlink account ${account.display_name || account.username || account.external_id}`);
         // The rest of this person stays on this page; the unlinked account becomes its own person.
         const remaining = person.accounts.find(other => other.id !== account.id);
         unlink.addEventListener("click", () => changePeople({ action: "unlink", account_id: account.id }, remaining.id, true));
@@ -993,7 +991,7 @@ const MonitorStats = (() => {
       placeholder.value = "";
       select.append(placeholder);
       for (const { person: other, account } of candidates) {
-        const option = make("option", "", `${other.display_name} — ${account.source === "silo" ? "Silo" : "Plex"} · ${account.username || account.display_name || account.external_id}${account.email ? ` · ${account.email}` : ""}`);
+        const option = make("option", "", `${other.display_name} — ${account.username || account.display_name || account.external_id}${account.email ? ` · ${account.email}` : ""}`);
         option.value = String(account.id);
         select.append(option);
       }
@@ -1015,7 +1013,7 @@ const MonitorStats = (() => {
       for (const device of data.devices) {
         const row = make("li", "stats-account");
         const copy = make("span", "stats-recent-copy");
-        copy.append(make("strong", "", device.name), make("span", "stats-muted", [device.platform, device.source === "silo" ? "Silo" : "Plex", plural(device.plays, "play")].filter(Boolean).join(" · ")));
+        copy.append(make("strong", "", device.name), make("span", "stats-muted", [device.platform, plural(device.plays, "play")].filter(Boolean).join(" · ")));
         row.append(copy, make("span", "stats-muted", relative(device.last_seen)));
         list.append(row);
       }

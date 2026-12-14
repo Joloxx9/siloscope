@@ -49,7 +49,6 @@ const state = {
   sessionInFlight: false,
   resourceOK: null,
   sessionsOK: null,
-  plexOK: null,
   nodesOK: null,
   lastSuccessAt: null,
   freshness: {},
@@ -834,9 +833,7 @@ function playbackDetails(session) {
   const sourceAudio = audioLabel(session.source_audio_codec, session.source_audio_profile);
   const targetAudio = audioLabel(session.target_audio_codec);
   const changed = (source, target) => source && target && source !== target ? `${source} → ${target}` : target || source;
-  const toneMap = session.source !== "plex"
-    ? ({ software: "SW Tone Map", hardware: "HW Tone Map" })[session.tone_map_mode] || ""
-    : "";
+  const toneMap = ({ software: "SW Tone Map", hardware: "HW Tone Map" })[session.tone_map_mode] || "";
   return { resolution: changed(sourceResolution, targetResolution), audio: changed(sourceAudio, targetAudio), toneMap };
 }
 
@@ -868,9 +865,8 @@ const selectionToggle = document.querySelector("#playback-select");
 const terminateSelected = document.querySelector("#playback-terminate");
 
 function playbackTarget(session) {
-  const source = session.source === "plex" ? "plex" : "silo";
-  const id = source === "plex" ? session.termination_id : session.session_id || session.id;
-  return id ? { source, id: String(id), key: `${source}:${id}` } : null;
+  const id = session.session_id || session.id;
+  return id ? { source: "silo", id: String(id), key: `silo:${id}` } : null;
 }
 
 function updatePlaybackSelection() {
@@ -1003,17 +999,14 @@ function createSessionCard(session) {
   );
 
   const tags = elementWithClass("div", "session-tags");
-  if (session.source !== "plex") tags.classList.add("silo-session-tags");
-  addTag(tags, session.source === "plex" ? "Plex" : "Silo", `session-source source-${session.source === "plex" ? "plex" : "silo"}`);
-  if (session.source !== "plex" && session.is_jellyfin_client === true) addTag(tags, "JF", "session-source tag-jellyfin");
+  tags.classList.add("silo-session-tags");
+  if (session.is_jellyfin_client === true) addTag(tags, "JF", "session-source tag-jellyfin");
   const method = String(session.effective_play_method || session.play_method || "unknown").toLowerCase();
   addTag(tags, humanize(method), method.includes("transcode") || method === "audio" ? "tag-transcode" : "tag-method");
-  if (session.source !== "plex") {
-    const videoDecision = String(session.video_decision || session.play_method || "").trim().toLowerCase();
-    const accelerator = String(session.transcode_hw_accel || "").trim().toLowerCase();
-    if (videoDecision === "transcode" && accelerator && !["none", "auto", "unknown", "software"].includes(accelerator)) {
-      addTag(tags, `HW ${accelerator === "videotoolbox" ? "VideoToolbox" : accelerator.toUpperCase()}`, "tag-hardware");
-    }
+  const videoDecision = String(session.video_decision || session.play_method || "").trim().toLowerCase();
+  const accelerator = String(session.transcode_hw_accel || "").trim().toLowerCase();
+  if (videoDecision === "transcode" && accelerator && !["none", "auto", "unknown", "software"].includes(accelerator)) {
+    addTag(tags, `HW ${accelerator === "videotoolbox" ? "VideoToolbox" : accelerator.toUpperCase()}`, "tag-hardware");
   }
   const details = playbackDetails(session);
   addTag(tags, details.resolution, "session-resolution");
@@ -1023,10 +1016,6 @@ function createSessionCard(session) {
   const bitrateTag = tags.querySelector(".session-bitrate");
   if (bitrateTag) bitrateTag.title = `Source file bitrate: ${bitrateTag.textContent}`;
   addTag(tags, session.client_label || session.client_name, "session-client");
-  const remoteTranscode = session.routing_execution_node_id || session.transcode_node_url;
-  if (session.source === "plex" && remoteTranscode) {
-    addTag(tags, session.routing_execution_node_name || session.node_display_name || "Transcode server", "session-node");
-  }
   addTag(tags, session.profile_name || session.profile_id, "session-profile");
   copy.append(tags);
 
@@ -1042,12 +1031,10 @@ function createSessionCard(session) {
 
   const username = session.username || `User ${session.user_id || ""}`.trim();
   const footer = elementWithClass("div", "session-footer");
-  // Start time (or Plex state) and the estimated end time stack on the right,
+  // Start time and the estimated end time stack on the right,
   // centred as one block against the avatar and username.
   const when = elementWithClass("div", "session-when");
-  when.append(elementWithClass("span", "session-time", session.source === "plex"
-    ? humanize(session.playback_state || (session.is_paused ? "paused" : "playing"))
-    : `Started ${relativeTime(session.started_at)}`));
+  when.append(elementWithClass("span", "session-time", `Started ${relativeTime(session.started_at)}`));
   const ends = PlaybackTime.endTime(session);
   if (ends) {
     const endsLabel = document.createElement("time");
@@ -1082,8 +1069,8 @@ function showSessions(payload) {
     const empty = elementWithClass("div", "empty-state");
     empty.append(
       playbackIcon("empty-icon"),
-      elementWithClass("strong", "", state.sessionsOK === false || state.plexOK === false ? "Playback status incomplete" : "Nothing playing right now"),
-      elementWithClass("span", "", state.sessionsOK === false || state.plexOK === false ? "Waiting for playback sources to reconnect." : "Active sessions will appear automatically."),
+      elementWithClass("strong", "", state.sessionsOK === false ? "Playback status incomplete" : "Nothing playing right now"),
+      elementWithClass("span", "", state.sessionsOK === false ? "Waiting for Silo to reconnect." : "Active sessions will appear automatically."),
     );
     elements.sessions.append(empty);
     renderNodes();
@@ -1105,7 +1092,7 @@ function formatMbps(kbps) {
 
 function nodeRouteCount(node) {
   const key = node.type === "proxy" ? "routing_egress_node_id" : "routing_execution_node_id";
-  return state.sessions.filter((session) => session.source !== "plex" && session[key] != null && String(session[key]) === String(node.id)).length;
+  return state.sessions.filter((session) => session[key] != null && String(session[key]) === String(node.id)).length;
 }
 
 function nodeResourceSummary(node) {
@@ -1442,11 +1429,10 @@ function updateConnection() {
   for (const [source, label, ok, maxAge] of [
     ["resources", "System", state.resourceOK, 15_000],
     ["silo", "Silo", state.sessionsOK, 35_000],
-    ["plex", "Plex", state.plexOK, 35_000],
     ["nodes", "Nodes", state.nodesOK, 35_000],
   ]) {
     const node = document.getElementById(`${source}-freshness`);
-    const enabled = source !== "plex" || ok !== null;
+    const enabled = true;
     const stamp = state.freshness[source];
     const age = stamp ? now - stamp : null;
     const stale = ok === false || age === null || age > maxAge || age < -5_000 || !navigator.onLine;
@@ -1456,7 +1442,7 @@ function updateConnection() {
     if (enabled) statuses.push(!stale && ok === true);
     if (source === "resources") document.querySelector(".resource-section").classList.toggle("stale-data", stale);
     if (source === "nodes") elements.nodes.classList.toggle("stale-data", stale);
-    if (source === "silo" || source === "plex") {
+    if (source === "silo") {
       for (const card of elements.sessions.children) {
         if (card.dataset.source === source) card.classList.toggle("stale-data", stale);
       }
@@ -1540,7 +1526,7 @@ async function refreshSessions() {
   state.sessionInFlight = true;
   PlaybackActivity.refresh();
   try {
-    const [sessions, nodes, plex] = await Promise.allSettled([
+    const [sessions, nodes] = await Promise.allSettled([
       fetchJSON("/api/sessions").then(payload => {
         if (!Array.isArray(payload)) throw new Error("Invalid Silo sessions");
         return payload;
@@ -1549,32 +1535,24 @@ async function refreshSessions() {
         if (!Array.isArray(payload)) throw new Error("Invalid nodes");
         return payload;
       }),
-      fetchJSON("/api/plex/sessions").then(payload => {
-        if (typeof payload?.enabled !== "boolean" || !Array.isArray(payload.sessions)) throw new Error("Invalid Plex sessions");
-        return payload;
-      }),
     ]);
     state.sessionsOK = sessions.status === "fulfilled";
     state.nodesOK = nodes.status === "fulfilled";
-    state.plexOK = plex.status === "fulfilled" ? (plex.value.enabled ? true : null) : false;
     if (state.sessionsOK) state.freshness.silo = Date.now();
     if (state.nodesOK) state.freshness.nodes = Date.now();
-    if (state.plexOK === true) state.freshness.plex = Date.now();
     const messages = [];
     if (!state.sessionsOK) messages.push("Silo playback is unavailable.");
-    if (state.plexOK === false) messages.push("Plex playback is unavailable. Check the server URL and token.");
     elements.sessionMessage.textContent = messages.join(" ");
     elements.sessionMessage.hidden = messages.length === 0;
     showSessions([
       ...(state.sessionsOK ? sessions.value.map(session => ({ ...session, source: "silo" })) : []),
-      ...(state.plexOK === true ? plex.value.sessions.map(session => ({ ...session, source: "plex" })) : []),
     ]);
     if (nodes.status === "fulfilled") showNodes(nodes.value);
     else {
       elements.nodeSummary.textContent = "Unavailable";
       elements.nodes.replaceChildren(elementWithClass("div", "empty-state", "Node status could not be refreshed."));
     }
-    if (state.sessionsOK || state.nodesOK || state.plexOK === true) noteSuccess();
+    if (state.sessionsOK || state.nodesOK) noteSuccess();
   } finally {
     state.sessionInFlight = false;
     updateConnection();

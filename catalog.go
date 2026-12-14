@@ -14,7 +14,7 @@ import (
 
 // Silo's catalog, as the library walk (library_usage.go) last read it: what
 // each library holds and when Silo added it. Library stats join it to plays
-// by title (titleKey), so Plex plays of a title in a Silo library count too.
+// by title (titleKey).
 
 type catalogItem struct {
 	ContentID     string
@@ -283,7 +283,7 @@ func (app *application) libraryStatsJSON(writer http.ResponseWriter, request *ht
 }
 
 // playedTitles lists every title anyone has ever played, on either server,
-// and the latest poster its plays saved (from Silo or Plex session rows).
+// and the latest poster its plays saved (from Silo session rows).
 func (s *store) playedTitles(ctx context.Context) (map[string]bool, map[string]string, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT COALESCE(media_type, ''), COALESCE(title, ''), COALESCE(series_title, ''),
 		episode_number IS NOT NULL, COALESCE(poster_url, '') FROM plays ORDER BY started_at DESC`)

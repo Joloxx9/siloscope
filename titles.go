@@ -8,7 +8,7 @@ import (
 )
 
 // A title page: one movie or show across both servers, keyed like the top
-// lists (titleKey), so the same film on Silo and Plex is one title. It shows
+// lists (titleKey), so the same film from several files is one title. It shows
 // who watched it, how far each person got, and rewatches. A rewatch is a
 // completed viewing of a movie or episode the person had already completed
 // in the period.

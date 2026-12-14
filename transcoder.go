@@ -26,46 +26,19 @@ func (app *application) terminatePlayback(writer http.ResponseWriter, request *h
 	decoder := json.NewDecoder(http.MaxBytesReader(writer, request.Body, 1024))
 	decoder.DisallowUnknownFields()
 	var extra any
-	if decoder.Decode(&input) != nil || decoder.Decode(&extra) != io.EOF || (input.Source != "silo" && input.Source != "plex") || len(input.ID) == 0 || len(input.ID) > 200 || strings.Trim(input.ID, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_") != "" {
+	if decoder.Decode(&input) != nil || decoder.Decode(&extra) != io.EOF || input.Source != "silo" || len(input.ID) == 0 || len(input.ID) > 200 || strings.Trim(input.ID, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_") != "" {
 		writeJSONError(writer, http.StatusBadRequest, "Invalid playback session")
 		return
 	}
-	var status int
-	var err error
-	if input.Source == "silo" {
-		var body []byte
-		body, status, err = app.transcoderRequest(request, http.MethodPost, "/api/v2/admin/sessions/"+input.ID+"/terminate", []byte(`{"reason":"Stopped by administrator"}`))
-		if err == nil && status >= 200 && status < 300 {
-			var receipt struct {
-				SessionID        string `json:"session_id"`
-				AuthorityRevoked bool   `json:"authority_revoked"`
-				DurableState     string `json:"durable_state"`
-			}
-			if status != http.StatusOK || json.Unmarshal(body, &receipt) != nil || receipt.SessionID != input.ID || !receipt.AuthorityRevoked || receipt.DurableState != "stopped" {
-				err = errors.New("invalid Silo termination receipt")
-			}
+	body, status, err := app.transcoderRequest(request, http.MethodPost, "/api/v2/admin/sessions/"+input.ID+"/terminate", []byte(`{"reason":"Stopped by administrator"}`))
+	if err == nil && status >= 200 && status < 300 {
+		var receipt struct {
+			SessionID        string `json:"session_id"`
+			AuthorityRevoked bool   `json:"authority_revoked"`
+			DurableState     string `json:"durable_state"`
 		}
-	} else {
-		if app.config.plexURL == nil {
-			writeJSONError(writer, http.StatusServiceUnavailable, "Plex is not configured")
-			return
-		}
-		upstream := *app.config.plexURL
-		upstream.Path = strings.TrimRight(upstream.Path, "/") + "/status/sessions/terminate"
-		upstream.RawQuery = url.Values{"sessionId": {input.ID}, "reason": {"Stopped by administrator"}}.Encode()
-		upstreamRequest, requestErr := http.NewRequestWithContext(request.Context(), http.MethodGet, upstream.String(), nil)
-		if requestErr != nil {
-			writeJSONError(writer, http.StatusBadGateway, "Stop request could not be sent")
-			return
-		}
-		upstreamRequest.Header.Set("X-Plex-Token", app.config.plexToken)
-		client := *app.client
-		client.CheckRedirect = func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }
-		response, responseErr := client.Do(upstreamRequest)
-		err = responseErr
-		if response != nil {
-			status = response.StatusCode
-			response.Body.Close()
+		if status != http.StatusOK || json.Unmarshal(body, &receipt) != nil || receipt.SessionID != input.ID || !receipt.AuthorityRevoked || receipt.DurableState != "stopped" {
+			err = errors.New("invalid Silo termination receipt")
 		}
 	}
 	if status == http.StatusNotFound {
@@ -82,7 +55,6 @@ func (app *application) terminatePlayback(writer http.ResponseWriter, request *h
 	}
 	app.cache.mu.Lock()
 	delete(app.cache.entries, "sessions")
-	delete(app.cache.entries, "plex-sessions")
 	app.cache.mu.Unlock()
 	writer.WriteHeader(http.StatusAccepted)
 	_, _ = io.WriteString(writer, `{"status":"requested"}`)

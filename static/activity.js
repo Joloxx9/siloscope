@@ -5,9 +5,7 @@ const PlaybackActivity = (() => {
   let limit = 20;
   let pending = false;
   let expandedID = null;
-  let filter = "all";
   let stale = false;
-  const sources = document.getElementById("activity-sources");
   const list = document.getElementById("activity-list");
   const more = document.getElementById("activity-more");
   const status = document.getElementById("activity-status");
@@ -19,7 +17,7 @@ const PlaybackActivity = (() => {
     return node;
   }
   function render() {
-    const filtered = entries.filter(entry => filter === "all" || String(entry.source).toLowerCase() === filter);
+    const filtered = entries;
     if (!filtered.slice(0, limit).some(entry => entry.id === expandedID)) expandedID = null;
     list.replaceChildren();
     for (const entry of filtered.slice(0, limit)) {
@@ -64,16 +62,16 @@ const PlaybackActivity = (() => {
       if (subtitle) copy.append(element("span", "activity-subtitle", subtitle));
       // The server sorts by this same time: when the play ended, or was last seen.
       const label = entry.status === "active" ? "Active" : TimeAgo.format(Date.parse(entry.ended_at || entry.last_seen));
-      copy.append(element("span", "activity-user", [entry.source, entry.user, label].filter(Boolean).join(" — ")));
+      copy.append(element("span", "activity-user", [entry.user, label].filter(Boolean).join(" — ")));
       heading.append(poster, copy);
       const span = value => {
         const total = Math.floor(Math.max(0, value) / 60);
         return total >= 60 ? `${Math.floor(total / 60)}h ${total % 60}m` : `${total}m`;
       };
-      const watchedText = entry.origin === "plex_history" ? "Imported from Plex history" : entry.played_seconds != null ? `${duration} watched` : `${duration} observed`;
+      const watchedText = entry.played_seconds != null ? `${duration} watched` : `${duration} observed`;
       const progress = entry.percent_complete != null ? `${Math.round(entry.percent_complete)}%${entry.watched ? " ✓" : ""}` : "";
       const pausedText = entry.paused_seconds >= 60 ? `paused ${span(entry.paused_seconds)}` : "";
-      const detail = [entry.source, entry.user, entry.method, watchedText, pausedText, progress].filter(Boolean).join(" · ");
+      const detail = [entry.user, entry.method, watchedText, pausedText, progress].filter(Boolean).join(" · ");
       const client = [entry.client, entry.platform, entry.quality, entry.location ? entry.location.toUpperCase() : "", entry.ip_address].filter(Boolean).join(" · ");
       const start = `Started ${clock(entry.started_at)}`;
       const end = entry.ended_at ? ` · Ended ${clock(entry.ended_at)}` : "";
@@ -95,32 +93,8 @@ const PlaybackActivity = (() => {
       list.append(row);
     }
     more.hidden = filtered.length <= limit;
-    status.textContent = stale ? "Activity history unavailable. Last results may be stale." : filtered.length ? "" : filter === "all" ? "No recent activity" : `No recent ${filter === "silo" ? "Silo" : "Plex"} activity`;
+    status.textContent = stale ? "Activity history unavailable. Last results may be stale." : filtered.length ? "" : "No recent activity";
   }
-  // Server chips, as on the Stats tab. The choice is saved as the
-  // historyFilter preference (settings.js), which then calls back below.
-  const chips = [["all", "All"], ["silo", "Silo"], ["plex", "Plex"]].map(([value, label]) => {
-    const chip = element("button", "stats-filter", label);
-    chip.type = "button";
-    chip.dataset.value = value;
-    chip.addEventListener("click", () => window.dispatchEvent(new CustomEvent("history-filter-change", { detail: value })));
-    return chip;
-  });
-  sources.append(...chips);
-  function markSource() {
-    for (const chip of chips) {
-      const active = chip.dataset.value === filter;
-      chip.classList.toggle("active", active);
-      chip.setAttribute("aria-pressed", String(active));
-    }
-  }
-  markSource();
-  window.addEventListener("monitor-settings-change", event => {
-    const next = event.detail.historyFilter;
-    if (!["all", "silo", "plex"].includes(next)) return;
-    if (filter !== next) { filter = next; limit = 20; expandedID = null; render(); }
-    markSource();
-  });
   more.addEventListener("click", () => { limit += 20; render(); });
   document.getElementById("playback-history").addEventListener("click", event => {
     setView("history");

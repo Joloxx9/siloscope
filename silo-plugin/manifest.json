@@ -6,7 +6,7 @@
   "presentation": {
     "display_name": "Siloscope",
     "summary": "Adds a Siloscope link to the admin sidebar.",
-    "description_markdown": "Adds **Siloscope** under **Plugin Apps** in the admin sidebar. It opens your Siloscope server, the playback history and stats monitor for Silo and Plex.",
+    "description_markdown": "Adds **Siloscope** under **Plugin Apps** in the admin sidebar. It opens your Siloscope server, the playback history and stats monitor for Silo.",
     "setup_markdown": "Enter the address you use to open Siloscope in a browser, for example `https://silo.example.ts.net:8443`, and save. **Siloscope** then appears under **Plugin Apps** in the admin sidebar.\n\nFor one-click sign-in, copy the launch secret from Siloscope's **Settings → Open from Silo** into **Launch secret**. Without it, the link opens Siloscope's sign-in page.\n\nThe address is opened by your browser, not by Silo, so `127.0.0.1` or `localhost` only works on the Silo machine itself. Use an address your devices can reach, and an `https://` one when you open Silo over https.\n\n**Check Connection** isn't supported yet: Silo only runs connection checks for metadata and marker plugins.",
     "homepage_url": "https://github.com/Joloxx9/siloscope",
     "source_url": "https://github.com/Joloxx9/siloscope/tree/main/silo-plugin",

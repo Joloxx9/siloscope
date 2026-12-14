@@ -12,7 +12,7 @@ import (
 )
 
 // runActivity polls live sessions for push notifications and service alerts.
-// Playback history no longer depends on it: the Silo and Plex ingesters record
+// Playback history no longer depends on it: the Silo ingester records
 // plays from events. Without push notifications nothing here needs to run.
 func (app *application) runActivity(ctx context.Context) {
 	if app.notifications == nil {
@@ -35,35 +35,20 @@ func (app *application) pollActivity(ctx context.Context) {
 	var tasks sync.WaitGroup
 	tasks.Add(1)
 	go func() { defer tasks.Done(); app.pollNodeAlerts(ctx) }()
-	for _, source := range []string{"Silo", "Plex"} {
-		if source == "Plex" && app.config.plexURL == nil {
-			continue
+	tasks.Add(1)
+	go func() {
+		defer tasks.Done()
+		var sessions []notificationSession
+		body, _, err := app.fetch(ctx, "sessions", "/api/v2/admin/sessions", app.config.cacheTTL)
+		available := err == nil && json.Unmarshal(body, &sessions) == nil && sessions != nil
+		now := time.Now()
+		if app.notifications != nil {
+			app.notifications.observeService("Silo", "Silo", &available, now)
 		}
-		tasks.Add(1)
-		go func(source string) {
-			defer tasks.Done()
-			var sessions []notificationSession
-			var available bool
-			if source == "Silo" {
-				body, _, err := app.fetch(ctx, "sessions", "/api/v2/admin/sessions", app.config.cacheTTL)
-				available = err == nil && json.Unmarshal(body, &sessions) == nil && sessions != nil
-			} else {
-				body, err := app.plexSessionData(ctx)
-				var payload struct {
-					Sessions []notificationSession `json:"sessions"`
-				}
-				available = err == nil && json.Unmarshal(body, &payload) == nil && payload.Sessions != nil
-				sessions = payload.Sessions
-			}
-			now := time.Now()
-			if app.notifications != nil {
-				app.notifications.observeService(source, source, &available, now)
-			}
-			if available && app.notifications != nil {
-				app.notifications.observeSessions(source, sessions, now)
-			}
-		}(source)
-	}
+		if available && app.notifications != nil {
+			app.notifications.observeSessions("Silo", sessions, now)
+		}
+	}()
 	tasks.Wait()
 }
 

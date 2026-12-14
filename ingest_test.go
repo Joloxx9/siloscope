@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -16,19 +15,17 @@ import (
 	"github.com/gorilla/websocket"
 )
 
-// fakeServers stands in for Silo and Plex closely enough to drive both
-// ingesters through their real HTTP and websocket paths.
+// fakeServers stands in for Silo closely enough to drive the ingester
+// through its real HTTP and websocket paths.
 type fakeServers struct {
 	mu           sync.Mutex
-	plexSessions string // XML body for /status/sessions
 	siloSessions []map[string]any
 	siloHistory  []map[string]any
-	plexSockets  chan *websocket.Conn
 	siloSockets  chan *websocket.Conn
 }
 
-func newFakeServers(t *testing.T) (*fakeServers, *httptest.Server, *httptest.Server) {
-	fake := &fakeServers{plexSockets: make(chan *websocket.Conn, 4), siloSockets: make(chan *websocket.Conn, 4)}
+func newFakeServers(t *testing.T) (*fakeServers, *httptest.Server) {
+	fake := &fakeServers{siloSockets: make(chan *websocket.Conn, 4)}
 	upgrader := websocket.Upgrader{Subprotocols: []string{"silo.events.v2"}}
 	silo := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		fake.mu.Lock()
@@ -63,10 +60,6 @@ func newFakeServers(t *testing.T) (*fakeServers, *httptest.Server, *httptest.Ser
 			}
 		case "/api/v2/admin/users":
 			page([]map[string]any{{"id": "7", "username": "sam", "email": "sam@example.test"}, {"id": "8", "username": "silo-only"}})
-		case "/api/v2/admin/users/7/identities":
-			page([]map[string]any{{"issuer": "https://plex.tv", "provider_id": "x", "external_subject": "abc123def456"}})
-		case "/api/v2/admin/users/8/identities":
-			page([]map[string]any{})
 		case "/api/v2/admin/playback-history":
 			page(fake.siloHistory)
 		case "/api/v2/admin/sessions":
@@ -100,50 +93,8 @@ func newFakeServers(t *testing.T) (*fakeServers, *httptest.Server, *httptest.Ser
 			http.NotFound(w, r)
 		}
 	}))
-	plex := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("X-Plex-Token") != "plex-token" && r.URL.Query().Get("X-Plex-Token") != "plex-token" {
-			w.WriteHeader(http.StatusUnauthorized)
-			return
-		}
-		fake.mu.Lock()
-		defer fake.mu.Unlock()
-		switch r.URL.Path {
-		case "/status/sessions":
-			_, _ = w.Write([]byte(fake.plexSessions))
-		case "/library/metadata/500":
-			_, _ = w.Write([]byte(`<MediaContainer><Video ratingKey="500"><Media id="1" bitrate="20000" container="mkv" videoCodec="hevc" videoResolution="4k" width="3840" height="2160" audioCodec="truehd" audioChannels="8"><Part id="9"><Stream streamType="1" codec="hevc" colorTrc="smpte2084" displayTitle="4K HDR10"/><Stream streamType="2" codec="truehd" channels="8" languageCode="eng" selected="1"/></Part></Media></Video></MediaContainer>`))
-		case "/accounts":
-			_, _ = w.Write([]byte(`<MediaContainer><Account id="0" name=""/><Account id="1" name="Owner Neil"/><Account id="429535384" name="Jo"/></MediaContainer>`))
-		case "/status/sessions/history/all":
-			if r.Header.Get("X-Plex-Container-Start") == "0" {
-				_, _ = w.Write([]byte(`<MediaContainer size="1"><Video historyKey="/status/sessions/history/1" ratingKey="42" type="movie" title="Old Movie" viewedAt="1600000000" accountID="1" deviceID="3"/></MediaContainer>`))
-			} else {
-				_, _ = w.Write([]byte(`<MediaContainer size="0"/>`))
-			}
-		case "/:/websockets/notifications":
-			fake.mu.Unlock()
-			connection, err := (&websocket.Upgrader{}).Upgrade(w, r, nil)
-			fake.mu.Lock()
-			if err == nil {
-				fake.plexSockets <- connection
-			}
-		default:
-			http.NotFound(w, r)
-		}
-	}))
 	t.Cleanup(silo.Close)
-	t.Cleanup(plex.Close)
-	return fake, silo, plex
-}
-
-func plexSessionXML(state string, offsetMS int) string {
-	return fmt.Sprintf(`<MediaContainer size="1"><Video sessionKey="12" ratingKey="500" type="movie" title="Big Film" year="2024" duration="6000000" viewOffset="%d" librarySectionID="1" librarySectionTitle="Movies">
-<User id="99" title="Sam P" thumb="https://plex.tv/users/abc123def456/avatar?c=1"/>
-<Player address="10.0.0.5" platform="Roku" product="Plex for Roku" state="%s" title="Living Room" version="8.1" local="0" relayed="0" secure="1" machineIdentifier="dev1"/>
-<Session id="sess-a" bandwidth="8000" location="wan"/>
-<Media bitrate="8000" container="mpegts" videoCodec="h264" videoResolution="1080" audioCodec="aac" audioChannels="2" selected="1"><Part id="9" decision="transcode"><Stream streamType="1" codec="h264" decision="transcode"/><Stream streamType="2" codec="aac" decision="transcode" selected="1"/></Part></Media>
-<TranscodeSession videoDecision="transcode" audioDecision="transcode" subtitleDecision="burn" container="mpegts" videoCodec="h264" audioCodec="aac" height="1080" speed="3.1" throttled="1" transcodeHwDecoding="vaapi" transcodeHwEncoding="vaapi"/>
-</Video></MediaContainer>`, offsetMS, state)
+	return fake, silo
 }
 
 func waitFor(t *testing.T, what string, check func() bool) {
@@ -158,9 +109,8 @@ func waitFor(t *testing.T, what string, check func() bool) {
 	t.Fatalf("timed out waiting for %s", what)
 }
 
-func TestIngestersRecordPlaysAndLinkAccounts(t *testing.T) {
-	fake, siloServer, plexServer := newFakeServers(t)
-	fake.plexSessions = `<MediaContainer size="0"/>`
+func TestIngesterRecordsPlays(t *testing.T) {
+	fake, siloServer := newFakeServers(t)
 	fake.siloHistory = []map[string]any{{
 		"session_id": "old-1", "user_id": "8", "username": "silo-only", "profile_id": "p1", "profile_name": "Kid",
 		"media_item_id": "movie-1", "media_title": "Backfilled", "media_type": "movie",
@@ -170,8 +120,7 @@ func TestIngestersRecordPlaysAndLinkAccounts(t *testing.T) {
 	}}
 
 	siloURL, _ := url.Parse(siloServer.URL)
-	plexURL, _ := url.Parse(plexServer.URL)
-	app := newApplication(config{siloURL: siloURL, apiKey: "admin-key", siloMonitorKey: "monitor-key", plexURL: plexURL, plexToken: "plex-token", timeout: 5 * time.Second})
+	app := newApplication(config{siloURL: siloURL, apiKey: "admin-key", siloMonitorKey: "monitor-key", timeout: 5 * time.Second})
 	s, err := openStore(filepath.Join(t.TempDir(), "siloscope.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -184,8 +133,6 @@ func TestIngestersRecordPlaysAndLinkAccounts(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go newSiloIngester(app, s).run(ctx)
-	plex := newPlexIngester(app, s)
-	go plex.run(ctx)
 
 	count := func(query string, args ...any) int {
 		var n int
@@ -195,11 +142,10 @@ func TestIngestersRecordPlaysAndLinkAccounts(t *testing.T) {
 		return n
 	}
 
-	// Silo backfill and Plex history import.
+	// Silo backfill.
 	waitFor(t, "silo backfill", func() bool {
 		return count(`SELECT COUNT(*) FROM plays WHERE source='silo' AND origin='silo_history'`) == 1
 	})
-	waitFor(t, "plex history import", func() bool { return count(`SELECT COUNT(*) FROM plays WHERE origin='plex_history'`) == 1 })
 	var played, paused float64
 	var ip string
 	if err := s.db.QueryRow(`SELECT played_s, paused_s, ip_address FROM plays WHERE session_key='old-1'`).Scan(&played, &paused, &ip); err != nil || played != 3400 || paused != 120 || ip != "192.0.2.4" {
@@ -254,82 +200,6 @@ func TestIngestersRecordPlaysAndLinkAccounts(t *testing.T) {
 		t.Fatal("stale event reopened a stopped Silo play")
 	}
 
-	// Plex live: a notification for an unknown session triggers a read of
-	// /status/sessions, later notifications measure watch and pause time.
-	plexSocket := <-fake.plexSockets
-	defer plexSocket.Close()
-	notify := func(state string, offsetMS int) {
-		_ = plexSocket.WriteJSON(map[string]any{"NotificationContainer": map[string]any{"type": "playing", "PlaySessionStateNotification": []map[string]any{{"sessionKey": "12", "ratingKey": "500", "viewOffset": offsetMS, "state": state}}}})
-	}
-	fake.mu.Lock()
-	fake.plexSessions = plexSessionXML("playing", 60000)
-	fake.mu.Unlock()
-	notify("playing", 60000)
-	waitFor(t, "plex play", func() bool {
-		return count(`SELECT COUNT(*) FROM plays WHERE source='plex' AND session_key='sess-a'`) == 1
-	})
-	var method, sourceRange, sourceRes, hw, sub, location string
-	var bandwidth int
-	if err := s.db.QueryRow(`SELECT play_method, source_video_dynamic_range, source_video_resolution, transcode_hw_encode, subtitle_decision, location, bandwidth_kbps FROM plays WHERE session_key='sess-a'`).
-		Scan(&method, &sourceRange, &sourceRes, &hw, &sub, &location, &bandwidth); err != nil {
-		t.Fatal(err)
-	}
-	if method != "transcode" || sourceRange != "HDR10" || sourceRes != "4k" || hw != "vaapi" || sub != "burn" || location != "wan" || bandwidth != 8000 {
-		t.Fatalf("plex stream details = %s %s %s %s %s %s %d", method, sourceRange, sourceRes, hw, sub, location, bandwidth)
-	}
-
-	// Simulate 1 s of playback advancing 1 s, then a pause, then a seek.
-	time.Sleep(time.Second)
-	notify("playing", 61000)
-	time.Sleep(300 * time.Millisecond)
-	notify("paused", 61200)
-	time.Sleep(time.Second)
-	notify("playing", 61200)
-	notify("playing", 3000000) // seek: not counted
-	waitFor(t, "plex measurement", func() bool {
-		return count(`SELECT COUNT(*) FROM plays WHERE session_key='sess-a' AND played_s BETWEEN 1 AND 2 AND paused_s = 1`) == 1
-	})
-	// The session ends: Plex sends stopped and drops it from /status/sessions.
-	fake.mu.Lock()
-	fake.plexSessions = `<MediaContainer size="0"/>`
-	fake.mu.Unlock()
-	notify("stopped", 3000000)
-	waitFor(t, "plex stop", func() bool {
-		return count(`SELECT COUNT(*) FROM plays WHERE session_key='sess-a' AND status='stopped' AND watched=0`) == 1
-	})
-	if events := count(`SELECT COUNT(*) FROM play_events e JOIN plays p ON p.id=e.play_id WHERE p.session_key='sess-a' AND e.kind IN ('start','pause','resume','stop')`); events != 4 {
-		t.Fatalf("plex play events = %d, want start/pause/resume/stop", events)
-	}
-
-	// Linking: Silo "sam" carries the Plex identity abc123def456; Plex user 99's
-	// avatar URL carries the same uuid. They end up as one person.
-	waitFor(t, "auto link", func() bool {
-		_ = s.autoLink(context.Background())
-		return count(`SELECT COUNT(DISTINCT person_id) FROM accounts WHERE plex_uuid='abc123def456'`) == 1 &&
-			count(`SELECT COUNT(*) FROM accounts WHERE plex_uuid='abc123def456'`) == 2
-	})
-	if count(`SELECT COUNT(*) FROM accounts a JOIN accounts b ON a.person_id=b.person_id AND a.id<>b.id WHERE a.username='silo-only'`) != 0 {
-		t.Fatal("an account without a Plex identity was linked")
-	}
-
-	// A manual unlink sticks through later auto-link runs.
-	var samID int64
-	_ = s.db.QueryRow(`SELECT id FROM accounts WHERE source='silo' AND external_id='7'`).Scan(&samID)
-	if err := s.unlinkAccount(context.Background(), samID); err != nil {
-		t.Fatal(err)
-	}
-	_ = s.autoLink(context.Background())
-	if count(`SELECT COUNT(DISTINCT person_id) FROM accounts WHERE plex_uuid='abc123def456'`) != 2 {
-		t.Fatal("auto link undid a manual unlink")
-	}
-
-	// Plex accounts known only by number get their names from the server's account list.
-	var joName string
-	_ = s.db.QueryRow(`SELECT COALESCE(p.display_name, '') FROM accounts a JOIN people p ON p.id = a.person_id WHERE a.source='plex' AND a.external_id='429535384'`).Scan(&joName)
-	if joName != "Jo" {
-		t.Fatalf("plex account 429535384 person name = %q, want Jo", joName)
-	}
-
 	// Library sizes total the catalog's files per library.
 	app.refreshLibraryUsage(context.Background())
 	if app.libraryUsage.lastError != "" || len(app.libraryUsage.libraries) != 1 || app.libraryUsage.libraries[0].Bytes != 1500 || app.libraryUsage.libraries[0].Files != 2 {
@@ -340,7 +210,7 @@ func TestIngestersRecordPlaysAndLinkAccounts(t *testing.T) {
 	recorder := httptest.NewRecorder()
 	app.activityJSON(recorder, httptest.NewRequest(http.MethodGet, "/api/activity", nil))
 	var entries []playbackActivity
-	if err := json.Unmarshal(recorder.Body.Bytes(), &entries); err != nil || len(entries) != 4 {
+	if err := json.Unmarshal(recorder.Body.Bytes(), &entries); err != nil || len(entries) != 2 {
 		t.Fatalf("activity = %d entries, %v: %s", len(entries), err, recorder.Body.String())
 	}
 }
@@ -352,7 +222,7 @@ func TestResumeGrouping(t *testing.T) {
 	}
 	defer s.close()
 	ctx := context.Background()
-	account, _ := s.ensureAccount(ctx, accountInfo{Source: "plex", ExternalID: "1"}, time.Time{})
+	account, _ := s.ensureAccount(ctx, accountInfo{Source: "silo", ExternalID: "1"}, time.Time{})
 	base := time.Date(2026, 11, 1, 20, 0, 0, 0, time.UTC)
 	play := func(key string, start time.Time, startPos, endPos float64, watched bool) int64 {
 		fields := playFields{}
@@ -364,7 +234,7 @@ func TestResumeGrouping(t *testing.T) {
 		fields.set("start_position_s", startPos)
 		fields.set("end_position_s", endPos)
 		fields.set("watched", watched)
-		id, _, err := s.upsertPlay(ctx, "plex", key, fields)
+		id, _, err := s.upsertPlay(ctx, "silo", key, fields)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -395,11 +265,11 @@ func TestPersonNamesFollowAccountsUntilRenamed(t *testing.T) {
 		return
 	}
 	// History import knows only the number; a later account sync supplies the name.
-	id, _ := s.ensureAccount(ctx, accountInfo{Source: "plex", ExternalID: "429535384"}, time.Time{})
-	if got := name(id); got != "Plex user 429535384" {
+	id, _ := s.ensureAccount(ctx, accountInfo{Source: "silo", ExternalID: "429535384"}, time.Time{})
+	if got := name(id); got != "Silo user 429535384" {
 		t.Fatalf("placeholder name = %q", got)
 	}
-	_, _ = s.ensureAccount(ctx, accountInfo{Source: "plex", ExternalID: "429535384", DisplayName: "Jo"}, time.Time{})
+	_, _ = s.ensureAccount(ctx, accountInfo{Source: "silo", ExternalID: "429535384", DisplayName: "Jo"}, time.Time{})
 	_ = s.autoLink(ctx)
 	if got := name(id); got != "Jo" {
 		t.Fatalf("name after sync = %q, want Jo", got)
@@ -408,7 +278,7 @@ func TestPersonNamesFollowAccountsUntilRenamed(t *testing.T) {
 	var personID int64
 	_ = s.db.QueryRow(`SELECT person_id FROM accounts WHERE id = ?`, id).Scan(&personID)
 	_, _ = s.db.Exec(`UPDATE people SET display_name = 'Joanna', name_manual = 1 WHERE id = ?`, personID)
-	_, _ = s.ensureAccount(ctx, accountInfo{Source: "plex", ExternalID: "429535384", DisplayName: "Jo B"}, time.Time{})
+	_, _ = s.ensureAccount(ctx, accountInfo{Source: "silo", ExternalID: "429535384", DisplayName: "Jo B"}, time.Time{})
 	_ = s.autoLink(ctx)
 	if got := name(id); got != "Joanna" {
 		t.Fatalf("manual name = %q, want Joanna", got)

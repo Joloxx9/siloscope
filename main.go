@@ -46,8 +46,6 @@ type config struct {
 	cacheTTL            time.Duration
 	hostProcDir         string
 	hostNetworkStatsDir string
-	plexURL             *url.URL
-	plexToken           string
 	ignoredUsers        map[string]bool
 	siloMonitorKey      string
 }
@@ -218,9 +216,6 @@ func main() {
 	go app.runLibraryUsage(ctx)
 	if app.store != nil {
 		go newSiloIngester(app, app.store).run(ctx)
-		if cfg.plexURL != nil {
-			go newPlexIngester(app, app.store).run(ctx)
-		}
 		go app.sampleStreams(ctx)
 	}
 	if app.notifications != nil {
@@ -265,10 +260,6 @@ func loadConfig() (config, error) {
 	if address == "" {
 		address = defaultAddress
 	}
-	plexURL, plexToken, err := loadPlexConfig()
-	if err != nil {
-		return config{}, err
-	}
 	librarySetting := strings.TrimSpace(os.Getenv("LIBRARY_ENABLED"))
 	if librarySetting != "" && librarySetting != "false" && librarySetting != "true" {
 		return config{}, errors.New("LIBRARY_ENABLED must be true or false")
@@ -298,8 +289,6 @@ func loadConfig() (config, error) {
 		cacheTTL:            defaultCacheTTL,
 		hostProcDir:         strings.TrimSpace(os.Getenv("HOST_PROC_DIR")),
 		hostNetworkStatsDir: strings.TrimSpace(os.Getenv("HOST_NETWORK_STATS_DIR")),
-		plexURL:             plexURL,
-		plexToken:           plexToken,
 		ignoredUsers:        parseIgnoredUsers(os.Getenv("IGNORE_USERS")),
 		siloMonitorKey:      strings.TrimSpace(os.Getenv("SILO_MONITOR_API_KEY")),
 	}, nil
@@ -405,8 +394,6 @@ func (a *application) routes() http.Handler {
 	mux.HandleFunc("POST /api/notifications", a.notificationsJSON)
 	mux.HandleFunc("GET /api/sessions", a.siloSessionsJSON)
 	mux.HandleFunc("GET /api/silo/poster", a.siloPoster)
-	mux.HandleFunc("GET /api/plex/sessions", a.plexSessionsJSON)
-	mux.HandleFunc("GET /api/plex/poster", a.plexPoster)
 	mux.HandleFunc("GET /api/nodes", a.proxyJSON("nodes", "/api/v2/admin/nodes", a.config.cacheTTL))
 	mux.HandleFunc("GET /api/jobs", a.jobsJSON)
 	mux.HandleFunc("GET /api/subtitles", a.subtitlesJSON)

@@ -149,7 +149,7 @@ const MonitorPreferences = (() => {
     if (themes.some(([key]) => key === raw?.theme)) result.theme = raw.theme;
     if (typeof raw?.accent === "string" && /^#[0-9a-f]{6}$/i.test(raw.accent)) result.accent = raw.accent.toLowerCase();
     if (typeof raw?.effects === "boolean") result.effects = raw.effects;
-    if (["all", "silo", "plex"].includes(raw?.historyFilter)) result.historyFilter = raw.historyFilter;
+    if (["all", "silo"].includes(raw?.historyFilter)) result.historyFilter = raw.historyFilter;
     if (Number.isFinite(raw?.chartHeight)) result.chartHeight = Math.min(220, Math.max(100, raw.chartHeight));
     if ([2, 3, 4, 5].includes(raw?.chartMinutes)) result.chartMinutes = raw.chartMinutes;
     if (Number.isFinite(raw?.cardTextScale)) {

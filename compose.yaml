@@ -14,8 +14,6 @@ services:
       # A proxy on the host reaches the container from Docker's gateway address.
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.0/8,::1/128,172.16.0.0/12}
       SILO_LAUNCH_SECRET: ${SILO_LAUNCH_SECRET:-}
-      PLEX_URL: ${PLEX_URL:-}
-      PLEX_TOKEN: ${PLEX_TOKEN:-}
       IFD_URL: ${IFD_URL:-}
       IFD_API_KEY: ${IFD_API_KEY:-}
       LIBRARY_ENABLED: ${LIBRARY_ENABLED:-}

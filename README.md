@@ -1,24 +1,24 @@
 # Siloscope
 
-A monitoring and statistics dashboard for **Silo** and **Plex** in one place: live streams, server health, full playback history and Tautulli-style stats per user, with Silo and Plex accounts linked to the same person. Access is behind your Silo administrator sign-in, two-step included. Built mobile-first, it runs comfortably on a phone.
+A monitoring and statistics dashboard for **Silo**: live streams, server health, full playback history and Tautulli-style stats per user. Access is behind your Silo administrator sign-in, two-step included. Built mobile-first, it runs comfortably on a phone.
 
 > Siloscope started as a fork of [safetyp1/siloscope](https://github.com/safetyp1/siloscope) and has since grown a history database, a stats section, account linking, Silo sign-in and themes. Thanks to the original author for the foundation.
 
 <p>
-  <img src="docs/images/playing.png" alt="Now Playing with Silo and Plex streams side by side" width="230">
+  <img src="docs/images/playing.png" alt="Now Playing" width="230">
   <img src="docs/images/stats.png" alt="Stats overview with totals and plays over time" width="230">
-  <img src="docs/images/user.png" alt="A person's stats page with their Silo and Plex accounts" width="230">
+  <img src="docs/images/user.png" alt="A person's stats page" width="230">
 </p>
 
 ## Features
 
 | | |
 | --- | --- |
-| **Now Playing** | Silo and Plex streams together: poster, user, client, quality, direct play or transcode (including hardware), bitrate and progress. Terminate one or several streams. |
-| **History** | Every play from both servers, kept indefinitely in SQLite: measured watch and pause time, progress, client, platform, quality, LAN/WAN and IP. Imports Silo's full history and Plex's watch history on first start. |
+| **Now Playing** | Silo streams: poster, user, client, quality, direct play or transcode (including hardware), bitrate and progress. Terminate one or several streams. |
+| **History** | Every Silo play, kept indefinitely in SQLite: measured watch and pause time, progress, client, platform, quality, LAN/WAN and IP. Imports Silo's full history on first start. |
 | **Stats** | Plays and watch time over time, concurrent streams and the peak, plays by weekday and hour, stream quality, top platforms, most watched and most popular movies and shows, most active users, for a week, month, year or all time. |
-| **Users** | Everyone who watches, on either server, with a page per person: their accounts, charts, top titles, devices and IP addresses. |
-| **Linked accounts** | Silo and Plex accounts of the same person are matched automatically (by Plex sign-in or email) and can be linked, unlinked or renamed by hand, so one person is one row in the stats. |
+| **Users** | Everyone who watches, with a page per person: their accounts, charts, top titles, devices and IP addresses. |
+| **Linked accounts** | Several Silo accounts of the same person can be linked, unlinked or renamed by hand, so one person is one row in the stats. |
 | **Server health** | CPU, memory, bandwidth and top processes on the Silo host; disk free space with the size of each Silo library; Silo remote stream nodes. |
 | **Themes** | Rose, Midnight, Light, High contrast, Console, Matrix and Synthwave, any accent colour, and per-device layout: reorder or hide tabs and panels. |
 | **Sign-in** | Sign in with your Silo administrator account, including Silo's two-step sign-in. Other Silo accounts are refused, and sessions end if an account loses admin. |
@@ -34,11 +34,11 @@ All screenshots use a demo server with made-up users and titles.
 
 | History | Stats | Charts |
 | --- | --- | --- |
-| <img src="docs/images/history.png" alt="Playback history across Silo and Plex" width="250"> | <img src="docs/images/stats.png" alt="Stats overview" width="250"> | <img src="docs/images/stats-charts.png" alt="Concurrent streams, plays by weekday and peak hours" width="250"> |
+| <img src="docs/images/history.png" alt="Playback history" width="250"> | <img src="docs/images/stats.png" alt="Stats overview" width="250"> | <img src="docs/images/stats-charts.png" alt="Concurrent streams, plays by weekday and peak hours" width="250"> |
 
 | Top titles | Users | A person |
 | --- | --- | --- |
-| <img src="docs/images/stats-top.png" alt="Most watched and most popular shows, most active users" width="250"> | <img src="docs/images/users.png" alt="Users list with plays and watch time" width="250"> | <img src="docs/images/user.png" alt="Person page with linked Silo and Plex accounts" width="250"> |
+| <img src="docs/images/stats-top.png" alt="Most watched and most popular shows, most active users" width="250"> | <img src="docs/images/users.png" alt="Users list with plays and watch time" width="250"> | <img src="docs/images/user.png" alt="Person page" width="250"> |
 
 | Stream nodes | Appearance | Sign-in |
 | --- | --- | --- |
@@ -47,15 +47,6 @@ All screenshots use a demo server with made-up users and titles.
 **Themes**
 
 <img src="docs/images/themes.png" alt="The Stats tab in each theme: Rose, Midnight, Light, High contrast, Console, Matrix and Synthwave">
-
-## Compatible with
-
-| Silo | Plex |
-| --- | --- |
-| <a href="https://github.com/Silo-Server/silo-server"><img src="docs/images/silo-logo.png" alt="Silo logo" width="64" height="64"></a> | <a href="https://www.plex.tv/"><img src="docs/images/plex-logo.svg" alt="Plex logo" width="64" height="64"></a> |
-| Required: health, playback, history, nodes and transcoder settings | Optional: playback, history and stats |
-
-Logos identify compatible services; no affiliation or endorsement is implied. See [logo sources](docs/images/LOGOS.md).
 
 Sonarr and Radarr are optional integrations for searching and replacing existing library items.
 InfiniDysk is an optional integration for System statistics and active-file monitoring.
@@ -68,7 +59,6 @@ See [InfiniDysk setup](#infinidysk-setup).
 - Silo with the **v2 administrator API**. Older v1-only servers are not supported.
 - A Silo API key with **Full access**, owned by an enabled administrator.
 - Optional, recommended: a second Silo key with only the **`admin:monitor:read`** scope, for live session events (see [Silo API keys](#silo-api-keys)).
-- Optional: a Plex server-owner token, and outbound HTTPS to plex.tv for account linking.
 - Docker on AMD64 or ARM64, or any Linux machine for the release binary.
 
 **Sign-in uses your Silo administrator account** (see [Sign-in](#sign-in)). Anyone signed in can stop streams, change Silo settings, restart Silo, and delete media files when replacements are enabled. Serve it over HTTPS if it is reachable from outside your network.
@@ -99,7 +89,6 @@ Run Siloscope on the machine that runs Silo. It can then reach Silo over Silo's 
    | --- | --- |
    | `SILO_URL` | Silo's container name and **internal** port, for example `http://silo-silo-1:8080` |
    | `SILO_API_KEY` / `SILO_MONITOR_API_KEY` | Your two Silo keys |
-   | `PLEX_URL` / `PLEX_TOKEN` | For example `http://192.168.1.50:32400` and your server-owner token |
    | `HOST_NETWORK_INTERFACE` | The name after `dev`, for example `eth0` |
    | `MONITOR_BIND` / `MONITOR_PORT` | `0.0.0.0` (or the host's LAN or Tailscale IP) and a free port, to open it from other devices |
 
@@ -143,8 +132,6 @@ services:
          IGNORE_USERS: ${IGNORE_USERS:-}
          SILO_MONITOR_API_KEY: ${SILO_MONITOR_API_KEY:-}
          AUTH_MODE: ${AUTH_MODE:-silo}
-         PLEX_URL: ${PLEX_URL:-}
-         PLEX_TOKEN: ${PLEX_TOKEN:-}
          IFD_URL: ${IFD_URL:-}
          IFD_API_KEY: ${IFD_API_KEY:-}
          LIBRARY_ENABLED: ${LIBRARY_ENABLED:-false}
@@ -231,9 +218,9 @@ Siloscope asks you to sign in with a **Silo administrator** account. It sends th
 - Behind a reverse proxy (nginx, Tailscale serve or Funnel), Siloscope reads the visitor's address from `X-Forwarded-For`, but only from proxies listed in `TRUSTED_PROXIES`. The default covers a proxy on the same machine: `127.0.0.0/8,::1/128` for the binary, plus Docker's private range `172.16.0.0/12` in `compose.yaml`, because a proxy on the host reaches the container from Docker's gateway address. Set `TRUSTED_PROXIES` yourself if your proxy runs on another machine. Siloscope passes the visitor's address on to Silo, so Silo's own per-address limits apply to the visitor rather than to Siloscope.
 - Requests that change anything are refused when they come from another website.
 - **Settings** shows who is signed in, with a **Sign out** button.
-- Plex sign-in and passkeys aren't supported here: sign in with the account's Silo password. An account that uses passkeys can add an authenticator app in Silo.
+- Plugin sign-in and passkeys aren't supported here: sign in with the account's Silo password. An account that uses passkeys can add an authenticator app in Silo.
 
-**Two-step sign-in and break-glass accounts.** Two-step sign-in applies to any administrator that signs in with a Silo password and isn't break-glass. Silo never asks a break-glass account for a second step, so it stays a password-only way back in, and the server Owner is break-glass by default. To protect Siloscope with two-step sign-in, keep the Owner as the emergency account and sign in to Siloscope with a second administrator that has a password and an authenticator app; only the Owner can make an account an administrator. An administrator that signs in to Silo with Plex has no Silo password and can't sign in to Siloscope.
+**Two-step sign-in and break-glass accounts.** Two-step sign-in applies to any administrator that signs in with a Silo password and isn't break-glass. Silo never asks a break-glass account for a second step, so it stays a password-only way back in, and the server Owner is break-glass by default. To protect Siloscope with two-step sign-in, keep the Owner as the emergency account and sign in to Siloscope with a second administrator that has a password and an authenticator app; only the Owner can make an account an administrator. An administrator that signs in to Silo only through a sign-in plugin has no Silo password and can't sign in to Siloscope.
 
 If an authenticating reverse proxy already guards Siloscope, set `AUTH_MODE=none` to turn sign-in off.
 
@@ -284,7 +271,7 @@ Without the monitoring key, live Silo plays are picked up by a 15-second poll in
 
 Siloscope can be configured entirely from its own pages. Start it with only `DATABASE_PATH` (already set in the image as `/data/siloscope.db`) and open it in a browser: a setup page asks for the Silo address, an administrator API key and the sign-in mode. It also asks for a one-time setup code that Siloscope prints in its container log (`Open it in a browser and enter setup code ABCD-EFGH`), so nobody else on the network can claim an unconfigured Siloscope. Siloscope checks the key with Silo before saving.
 
-Afterwards, **Settings → Connections** edits every connection: Silo, sign-in, email, push notifications, InfiniDysk, Sonarr and Radarr, Plex, ignored users and resource history retention. Saving checks the values the way startup does, stores them in the database and restarts Siloscope in place to apply them; a value Siloscope would refuse to start with is never saved.
+Afterwards, **Settings → Connections** edits every connection: Silo, sign-in, email, push notifications, InfiniDysk, Sonarr and Radarr, ignored users and resource history retention. Saving checks the values the way startup does, stores them in the database and restarts Siloscope in place to apply them; a value Siloscope would refuse to start with is never saved.
 
 A variable set in the container environment always wins and shows read-only. To move an existing install to in-app settings, use **Copy environment values into Siloscope**, then remove those variables from the container and recreate it. Secrets are stored in the database as written, like in `.env`, and are never sent back to the browser; protect the data volume accordingly. Deployment settings (`DATABASE_PATH`, `LISTEN_ADDR`, data directories, `HOST_PROC_DIR`, `HOST_NETWORK_STATS_DIR`) stay in the environment.
 
@@ -295,12 +282,10 @@ A variable set in the container environment always wins and shows read-only. To 
 | --- | --- | --- |
 | `SILO_URL` | required | Silo base URL reachable by the monitor container |
 | `SILO_API_KEY` | required | Silo admin API key |
-| `IGNORE_USERS` | unset | One username or a comma-separated list to ignore in Silo and Plex playback and history; case-insensitive exact matches, with surrounding whitespace ignored |
+| `IGNORE_USERS` | unset | One username or a comma-separated list to ignore in playback and history; case-insensitive exact matches, with surrounding whitespace ignored |
 | `DATABASE_PATH` | `/data/siloscope.db` in Docker | Siloscope's single SQLite database: playback history, people, stats, sign-in sessions, broadcasts and resource history. Unset outside Docker, it falls back to `ACTIVITY_DATA_DIR/siloscope.db` |
 | `METRICS_RETENTION_DAYS` | `90` | Days of hourly resource history to keep for the host and each node (7–3650) |
 | `SILO_MONITOR_API_KEY` | unset | Optional second Silo admin key with only the `admin:monitor:read` scope. Enables live session events for history; without it Siloscope polls Silo's session list every 15 seconds |
-| `PLEX_URL` | unset | Optional Plex Media Server base URL, usually `http://plex:32400` |
-| `PLEX_TOKEN` | unset | Plex server-owner token; required with `PLEX_URL` ([find your token](https://support.plex.tv/articles/204059436-finding-an-authentication-token-x-plex-token/)) |
 | `IFD_URL` | unset | Optional InfiniDysk 2.x base URL, for example `http://infinidysk:3000` on a shared private Docker network |
 | `IFD_API_KEY` | unset | InfiniDysk 2.x **Admin API** key (`auth.api_key`), not its SABnzbd API key; required with `IFD_URL`, kept server-side |
 | `LIBRARY_ENABLED` | `false` | Set `true` to show Library and enable its API; otherwise Arr settings are ignored and replacement storage is not opened |
@@ -321,7 +306,7 @@ A variable set in the container environment always wins and shows read-only. To 
 
 The image is published for AMD64 and ARM64 at `ghcr.io/joloxx9/silo-monitor`. Every merge to `main` is released automatically as the next patch version, with release binaries and the Silo plugin attached; its release notes say whether the plugin changed. A pull request titled with `[minor]` or `[major]` bumps that part of the version instead. Changes to docs, tests or workflows alone make no release.
 
-To ignore users, set `IGNORE_USERS=alex,bob` in `.env` (or `IGNORE_USERS=alex` for one user) and recreate the monitor after changing it. Use account usernames, not Silo profile names. Matching sessions are excluded from playback, new history, and playback/transcode alerts. Existing saved history is hidden, not deleted, and becomes visible again if the username is removed from the list. Leave the variable empty to include everyone. This only filters Siloscope; it does not stop playback or change Silo/Plex accounts.
+To ignore users, set `IGNORE_USERS=alex,bob` in `.env` (or `IGNORE_USERS=alex` for one user) and recreate the monitor after changing it. Use account usernames, not Silo profile names. Matching sessions are excluded from playback, new history, and playback/transcode alerts. Existing saved history is hidden, not deleted, and becomes visible again if the username is removed from the list. Leave the variable empty to include everyone. This only filters Siloscope; it does not stop playback or change Silo accounts.
 
 
 | Image tag | What it is |
@@ -338,24 +323,17 @@ History is stored in Siloscope's single SQLite database at `DATABASE_PATH` (`/da
 | Source | How plays are recorded |
 | --- | --- |
 | Silo | Silo's own finalized playback log is the authority for ended plays, with measured watch and pause time, client, device, IP and stream decisions. On first start Siloscope imports all of it. Live plays follow Silo's session events (with `SILO_MONITOR_API_KEY`) or a 15-second poll. |
-| Plex | Siloscope listens on Plex's notification websocket. Each play records the source file (codec, resolution, HDR, bitrate) and the stream (decisions, hardware transcoding, subtitle burn-in, bandwidth, LAN/WAN). Watch and pause time are measured from Plex's position updates; seeks are not counted. A play counts as watched at 85%. On first start, Plex's own watch history is imported for earlier views; Plex keeps only finished views, so those rows have no duration or stream details. |
-
 Silo posters are cached in the data directory the first time they are seen, so history keeps its artwork after Silo's signed image links expire.
 
 ### Stats
 
-Stats cover a week, month, year or all time, for Silo, Plex or both. A resumed play counts once, and unfinished attempts under 30 seconds are ignored, as in Tautulli. A show watched on both servers is one title. Concurrent streams are worked out from play start and end times, so imported history counts too. Weekday and hour use the viewing device's time zone.
+Stats cover a week, month, year or all time. A resumed play counts once, and unfinished attempts under 30 seconds are ignored, as in Tautulli. Concurrent streams are worked out from play start and end times, so imported history counts too. Weekday and hour use the viewing device's time zone.
 
 ### Linked accounts
 
-Every Silo and Plex account belongs to a person. Siloscope links a Silo account and a Plex account to the same person automatically when either:
+Every Silo account belongs to a person.
 
-1. the Silo account was signed in through the [Plex sign-in plugin](https://github.com/neilmc78/silo-plugin-auth-plex) and carries the same plex.tv account ID, or
-2. both accounts have the same email address, ignoring case, unless they carry different plex.tv IDs.
-
-Plex account names come from the Plex server; plex.tv supplies the IDs and emails, so allow outbound HTTPS to plex.tv. Silo doesn't verify the emails people enter, so check new matches on the Users page.
-
-To fix a match by hand, open a person in **Stats → Users**. **Link another account** moves any other account to this person, **Unlink** splits an account off into its own person, and **Rename** changes the name shown. Automatic matching never undoes a manual change. The same actions are available through `POST /api/people` (`{"action":"link","account_ids":[1,2]}`, `{"action":"unlink","account_id":1}`, `{"action":"rename","person_id":1,"display_name":"Sam"}`), and `GET /api/people` lists people and their accounts.
+To link accounts, open a person in **Stats → Users**. **Link another account** moves any other account to this person, **Unlink** splits an account off into its own person, and **Rename** changes the name shown. The same actions are available through `POST /api/people` (`{"action":"link","account_ids":[1,2]}`, `{"action":"unlink","account_id":1}`, `{"action":"rename","person_id":1,"display_name":"Sam"}`), and `GET /api/people` lists people and their accounts.
 
 ### Disk usage and library sizes
 
@@ -386,9 +364,9 @@ Choose the alerts you want under **Settings > Notifications**:
 | --- | --- |
 | CPU | Sustained high usage and recovery, with configurable thresholds and cooldown |
 | Disk | Usage exceeds your selected threshold |
-| Playback | A new Silo or Plex session starts |
+| Playback | A new Silo session starts |
 | Transcoding | A new session is transcoding at its one-time check around one minute after discovery; includes audio-only transcoding |
-| Service | Silo, Plex, or an enabled node becomes unavailable or recovers |
+| Service | Silo or an enabled node becomes unavailable or recovers |
 
 Set `PUSH_CONTACT`, open Siloscope over HTTPS, and enable notifications on each device. On iOS 16.4 or later, first add Siloscope to the Home Screen and open it there. Titles and usernames are optional notification details.
 
@@ -435,7 +413,7 @@ Under **Settings > System**, move the InfiniDysk panel up or down, toggle its in
 ## Monitoring and playback in this fork
 
 - **System:** resource charts, free disk space, top CPU processes, and the Silo API server build. Optional InfiniDysk monitoring adds fetched/served throughput, connections in use, and active filenames with fetching speed and bytes fetched. No provider names are displayed.
-- **Playing:** Silo and Plex sessions together, including users, clients, progress, resolution, audio details, source-file bitrate, and direct-play/transcode status.
+- **Playing:** Silo sessions, including users, clients, progress, resolution, audio details, source-file bitrate, and direct-play/transcode status.
 - **History and Stats:** see [Playback history](#playback-history) and [Stats](#stats).
 - **Resource history:** System and Nodes charts switch between Live and 1h, 24h, 7d, 30d or 90d. Siloscope averages its samples into minute rows (kept 7 days) and hourly rows (kept `METRICS_RETENTION_DAYS`, default 90), because Silo keeps only the latest sample. Node history is sampled every 30 seconds.
 - **Tasks:** work Silo is doing right now, like the activity popover in Silo's web app: running scheduled tasks (library scans, metadata refreshes and others) with progress, active AI subtitle translations, and download preparations, plus a list of remote nodes showing whether each is online, busy or draining and how many jobs it runs. Sections a server does not offer are listed as unavailable. Individual library scan runs are not listed yet, because Silo reports them only over its live event socket.
@@ -485,4 +463,4 @@ Sent messages and each recipient's result are kept in Siloscope's database at `D
 
 ### Terminate playback
 
-Select one or more Silo or Plex sessions in **Playing**, then choose **Terminate**. This acts immediately without a confirmation dialog.
+Select one or more sessions in **Playing**, then choose **Terminate**. This acts immediately without a confirmation dialog.

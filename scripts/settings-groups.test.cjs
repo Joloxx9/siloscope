@@ -25,9 +25,6 @@ const headings = {
         await page.route('**/api/**', route => {
           const path = new URL(route.request().url()).pathname;
           if (path === '/api/sessions') return route.fulfill({ json: sessions });
-          if (path === '/api/plex/sessions') return route.fulfill({ json: { enabled: true, sessions: [
-            { id: 'plex', media_title: 'Plex movie', file_duration: 3600, position_seconds: 0, username: 'Dan', playback_state: 'playing' },
-          ] } });
           if (route.request().url().includes('/api/transcoder')) {
             return route.fulfill({ headers: { ETag: '"settings-1"' }, json: {
               fields: transcoderFields,

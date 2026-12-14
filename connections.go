@@ -20,7 +20,7 @@ import (
 )
 
 // Siloscope's connections (Silo, sign-in, email, push, InfiniDysk, Sonarr,
-// Radarr, Plex) can be set in the app instead of the container environment.
+// Radarr) can be set in the app instead of the container environment.
 // They are stored in the settings table as "env.<NAME>" and applied to this
 // process's environment at startup, so every integration keeps reading its
 // usual variable. A variable set in the container environment wins and is
@@ -62,8 +62,6 @@ var connectionFields = []connectionField{
 	{Key: "RADARR_URL", Group: "Library", Label: "Radarr address", Kind: "url", Placeholder: "http://radarr:7878"},
 	{Key: "RADARR_API_KEY", Group: "Library", Label: "Radarr API key", Kind: "secret"},
 	{Key: "ARR_REPLACEMENTS_ENABLED", Group: "Library", Label: "Allow replacing files", Kind: "bool", Help: "Lets Library delete a file and search for a replacement."},
-	{Key: "PLEX_URL", Group: "Plex", Label: "Plex address", Kind: "url", Placeholder: "http://plex:32400"},
-	{Key: "PLEX_TOKEN", Group: "Plex", Label: "Server owner token", Kind: "secret"},
 	{Key: "METRICS_RETENTION_DAYS", Group: "History", Label: "Resource history (days)", Kind: "number", Placeholder: "90", Help: "How long hourly CPU, memory, network and node history is kept (7 to 3650)."},
 }
 

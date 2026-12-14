@@ -14,10 +14,8 @@ const ago = minutes => new Date(now - minutes * 60_000).toISOString();
 const silo = [
   { session_id: "a", user_id: 1, username: "alex.m", series_name: "Harbor Lights", media_title: "The Lighthouse Keeper", episode_name: "The Lighthouse Keeper", season_number: 2, episode_number: 4, play_method: "transcode", video_decision: "transcode", transcode_hw_accel: "vaapi", source_video_resolution: "4k", target_resolution: "1080p", source_audio_codec: "eac3", source_bitrate_kbps: 38000, client_label: "Living Room Apple TV", profile_name: "Alex", file_duration: 3000, position_seconds: 1800, started_at: ago(31) },
   { session_id: "b", user_id: 2, username: "sam_k", media_title: "The Quiet Hour", media_type: "movie", play_method: "directplay", source_video_resolution: "1080p", source_audio_codec: "aac", source_bitrate_kbps: 9800, client_label: "Firefox on Linux", profile_name: "Sam", file_duration: 6000, position_seconds: 4000, is_paused: true, started_at: ago(70) },
-];
-const plex = [
-  { session_key: "c", username: "Priya", series_name: "Night Shift", media_title: "Graveyard Rounds", episode_name: "Graveyard Rounds", season_number: 1, episode_number: 7, play_method: "directplay", source_video_resolution: "1080p", source_audio_codec: "eac3", source_bitrate_kbps: 8400, client_label: "Bedroom Shield", file_duration: 2700, position_seconds: 900, playback_state: "playing" },
-  { session_key: "d", username: "Casey", media_title: "Copper Valley", media_type: "movie", play_method: "transcode", target_resolution: "720p", source_audio_codec: "aac", source_bitrate_kbps: 6000, client_label: "Kitchen Roku", file_duration: 7200, position_seconds: 2000, playback_state: "playing" },
+  { session_id: "c", user_id: 3, username: "Priya", series_name: "Night Shift", media_title: "Graveyard Rounds", episode_name: "Graveyard Rounds", season_number: 1, episode_number: 7, play_method: "directplay", source_video_resolution: "1080p", source_audio_codec: "eac3", source_bitrate_kbps: 8400, client_label: "Bedroom Shield", file_duration: 2700, position_seconds: 900, started_at: ago(15) },
+  { session_id: "d", user_id: 4, username: "Casey", media_title: "Copper Valley", media_type: "movie", play_method: "transcode", target_resolution: "720p", source_audio_codec: "aac", source_bitrate_kbps: 6000, client_label: "Kitchen Roku", file_duration: 7200, position_seconds: 2000, started_at: ago(33) },
 ];
 // The page runs with the same time zone and locale, so it must show this.
 const clock = (seconds, locale = "en-US") => `Ends ${PlaybackTime.formatClock(new Date(now + seconds * 1000), locale)}`;
@@ -56,7 +54,6 @@ async function cardMetrics(page) {
       page.on("pageerror", error => errors.push(error.message));
       await page.route("**/api/**", route => {
         const url = route.request().url();
-        if (url.includes("/api/plex/sessions")) return route.fulfill({ json: { enabled: true, sessions: plex } });
         if (url.includes("/api/sessions")) return route.fulfill({ json: silo });
         return route.fulfill({ json: [] });
       });
@@ -138,7 +135,6 @@ async function cardMetrics(page) {
     const british = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: "en-GB", timezoneId: process.env.TZ });
     await british.route("**/api/**", route => {
       const url = route.request().url();
-      if (url.includes("/api/plex/sessions")) return route.fulfill({ json: { enabled: true, sessions: plex } });
       if (url.includes("/api/sessions")) return route.fulfill({ json: silo });
       return route.fulfill({ json: [] });
     });

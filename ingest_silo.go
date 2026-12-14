@@ -256,8 +256,7 @@ func (ingest *siloIngester) noteError(err error) {
 	}
 }
 
-// syncAccounts records every Silo account and the plex.tv identity linked to
-// it by a Plex sign-in plugin (issuer https://plex.tv, subject = plex.tv uuid).
+// syncAccounts records every Silo account.
 func (ingest *siloIngester) syncAccounts(ctx context.Context) {
 	err := ingest.pages(ctx, "/api/v2/admin/users", nil, func(raw json.RawMessage) error {
 		var users []struct {
@@ -271,25 +270,6 @@ func (ingest *siloIngester) syncAccounts(ctx context.Context) {
 		}
 		for _, user := range users {
 			info := accountInfo{Source: "silo", ExternalID: user.ID, Username: user.Username, DisplayName: user.Username, Email: user.Email}
-			identityErr := ingest.list(ctx, "/api/v2/admin/users/"+url.PathEscape(user.ID)+"/identities", func(raw json.RawMessage) error {
-				var identities []struct {
-					Issuer          string `json:"issuer"`
-					ProviderID      string `json:"provider_id"`
-					ProviderName    string `json:"provider_name"`
-					ExternalSubject string `json:"external_subject"`
-				}
-				if json.Unmarshal(raw, &identities) == nil {
-					for _, identity := range identities {
-						if strings.TrimRight(identity.Issuer, "/") == "https://plex.tv" || strings.Contains(strings.ToLower(identity.ProviderID+identity.ProviderName), "plex") {
-							info.PlexUUID = identity.ExternalSubject
-						}
-					}
-				}
-				return nil
-			})
-			if identityErr != nil {
-				ingest.noteError(fmt.Errorf("sign-in identities for Silo user %s: %w", user.ID, identityErr))
-			}
 			var seen time.Time
 			if user.LastActiveAt != nil {
 				seen, _ = time.Parse(time.RFC3339, *user.LastActiveAt)
