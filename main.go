@@ -49,6 +49,7 @@ type config struct {
 	plexURL             *url.URL
 	plexToken           string
 	ignoredUsers        map[string]bool
+	siloMonitorKey      string
 }
 
 type cacheEntry struct {
@@ -97,11 +98,14 @@ type application struct {
 	client        *http.Client
 	cache         proxyCache
 	history       resourceHistory
-	activity      activityHistory
+	store         *store
+	libraryUsage  libraryUsageCache
+	posters       *posterCache
+	siloPacer     *requestPacer
+	auth          *authService
 	network       *hostNetworkSampler
 	processes     *processSampler
 	notifications *notificationService
-	store         *store
 	mailer        *mailer
 	broadcast     broadcaster
 	metrics       *metricRecorder
@@ -125,28 +129,36 @@ func main() {
 			log.Fatal(err)
 		}
 	}
-	if path := strings.TrimSpace(os.Getenv("DATABASE_PATH")); path != "" {
-		if app.store, err = openStore(path); err != nil {
+	// One database holds everything Siloscope records. DATABASE_PATH names it;
+	// without it, the file sits in ACTIVITY_DATA_DIR as it did before.
+	activityDir := strings.TrimSpace(os.Getenv("ACTIVITY_DATA_DIR"))
+	databasePath := strings.TrimSpace(os.Getenv("DATABASE_PATH"))
+	if databasePath == "" && activityDir != "" {
+		databasePath = filepath.Join(activityDir, "siloscope.db")
+	}
+	if databasePath != "" {
+		if app.store, err = openStore(databasePath); err != nil {
 			log.Fatal("database could not be opened: ", err)
 		}
+		defer app.store.close()
 		if err := app.store.recoverBroadcasts(context.Background()); err != nil {
 			log.Fatal("database could not be recovered: ", err)
 		}
 		if app.metrics, err = newMetricRecorder(app.store); err != nil {
 			log.Fatal(err)
 		}
+		posterDir := filepath.Join(filepath.Dir(databasePath), "posters")
+		if activityDir != "" {
+			posterDir = filepath.Join(activityDir, "posters")
+		}
+		if app.posters, err = newPosterCache(app, posterDir); err != nil {
+			log.Fatal("poster cache could not be initialized: ", err)
+		}
 	} else {
-		log.Print("DATABASE_PATH is unset; broadcast history, email and resource history are disabled")
+		log.Print("DATABASE_PATH is unset; playback history, statistics, broadcasts and resource history are disabled")
 	}
 	if app.mailer, err = mailerFromEnvironment(); err != nil {
 		log.Fatal(err)
-	}
-	if directory := strings.TrimSpace(os.Getenv("ACTIVITY_DATA_DIR")); directory != "" {
-		if err := app.activity.open(directory); err != nil {
-			log.Fatal("playback history storage could not be initialized: ", err)
-		}
-	} else {
-		log.Print("ACTIVITY_DATA_DIR is unset; playback history will not survive restarts")
 	}
 	if contact := strings.TrimSpace(os.Getenv("PUSH_CONTACT")); contact != "" {
 		contactURL, err := url.Parse(contact)
@@ -177,7 +189,17 @@ func main() {
 	if app.ifd != nil {
 		go app.ifd.run(ctx)
 	}
+	app.auth.load(ctx)
+	go app.auth.recheck(ctx)
 	go app.runActivity(ctx)
+	go app.runLibraryUsage(ctx)
+	if app.store != nil {
+		go newSiloIngester(app, app.store).run(ctx)
+		if cfg.plexURL != nil {
+			go newPlexIngester(app, app.store).run(ctx)
+		}
+		go app.sampleStreams(ctx)
+	}
 	if app.notifications != nil {
 		go app.runNotifications(ctx)
 	}
@@ -256,6 +278,7 @@ func loadConfig() (config, error) {
 		plexURL:             plexURL,
 		plexToken:           plexToken,
 		ignoredUsers:        parseIgnoredUsers(os.Getenv("IGNORE_USERS")),
+		siloMonitorKey:      strings.TrimSpace(os.Getenv("SILO_MONITOR_API_KEY")),
 	}, nil
 }
 
@@ -288,6 +311,7 @@ func newApplication(cfg config) *application {
 			},
 		},
 		cache:     proxyCache{entries: make(map[string]cacheEntry)},
+		siloPacer: newRequestPacer(siloRequestsPerSecond, siloBurst),
 		processes: &processSampler{procDir: cfg.hostProcDir},
 	}
 	if cfg.hostNetworkStatsDir != "" || cfg.hostProcDir != "" {
@@ -296,11 +320,27 @@ func newApplication(cfg config) *application {
 	if cfg.ifdURL != nil {
 		app.ifd = &ifdMonitor{url: cfg.ifdURL, key: cfg.ifdAPIKey, client: &http.Client{Timeout: defaultTimeout, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}}
 	}
+	app.auth = newAuthService(app)
 	return app
 }
 
 func (a *application) routes() http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /login", func(w http.ResponseWriter, r *http.Request) {
+		if a.auth.enabled && a.auth.session(r) != nil {
+			http.Redirect(w, r, "/", http.StatusSeeOther)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		http.ServeFileFS(w, r, staticRoot(), "login.html")
+	})
+	mux.HandleFunc("POST /api/auth/login", a.auth.loginJSON)
+	mux.HandleFunc("POST /api/auth/second-factor", a.auth.secondFactorJSON)
+	mux.HandleFunc("POST /api/auth/logout", a.auth.logoutJSON)
+	mux.HandleFunc("GET /api/auth/status", a.auth.statusJSON)
+	mux.HandleFunc("POST "+launchPath, a.auth.launchJSON)
+	mux.HandleFunc("GET /api/auth/launch", a.auth.launchSettingsJSON)
+	mux.HandleFunc("POST /api/auth/launch/regenerate", a.auth.launchRegenerateJSON)
 	mux.HandleFunc("GET /api/ifd", a.ifdJSON)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -327,10 +367,17 @@ func (a *application) routes() http.Handler {
 	mux.HandleFunc("GET /api/history", a.resourceHistoryJSON)
 	mux.HandleFunc("GET /api/metrics", a.metricsJSON)
 	mux.HandleFunc("GET /api/activity", a.activityJSON)
+	mux.HandleFunc("GET /api/people", a.peopleJSON)
+	mux.HandleFunc("GET /api/library-usage", a.libraryUsageJSON)
+	mux.HandleFunc("GET /api/stats", a.statsJSON)
+	mux.HandleFunc("GET /api/stats/users", a.usersJSON)
+	mux.HandleFunc("GET /api/stats/title", a.titleStatsJSON)
+	mux.HandleFunc("GET /api/stats/libraries", a.libraryStatsJSON)
+	mux.HandleFunc("POST /api/people", a.peopleJSON)
 	mux.HandleFunc("GET /api/processes", a.processCPUJSON)
 	mux.HandleFunc("GET /api/notifications", a.notificationsJSON)
 	mux.HandleFunc("POST /api/notifications", a.notificationsJSON)
-	mux.HandleFunc("GET /api/sessions", a.proxyJSON("sessions", "/api/v2/admin/sessions", a.config.cacheTTL))
+	mux.HandleFunc("GET /api/sessions", a.siloSessionsJSON)
 	mux.HandleFunc("GET /api/silo/poster", a.siloPoster)
 	mux.HandleFunc("GET /api/plex/sessions", a.plexSessionsJSON)
 	mux.HandleFunc("GET /api/plex/poster", a.plexPoster)
@@ -361,7 +408,21 @@ func (a *application) routes() http.Handler {
 	})
 	mux.Handle("/", http.FileServer(http.FS(content)))
 
-	return securityHeaders(mux)
+	return securityHeaders(a.auth.require(mux))
+}
+
+// sampleStreams records per-minute concurrency and bandwidth from the play store.
+func (a *application) sampleStreams(ctx context.Context) {
+	ticker := time.NewTicker(time.Minute)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case now := <-ticker.C:
+			a.store.recordStreamSample(ctx, now)
+		}
+	}
 }
 
 func (a *application) sampleResources(ctx context.Context) {
@@ -593,7 +654,10 @@ func (a *application) fetch(ctx context.Context, cacheKey, upstreamPath string, 
 		body, err = a.fetchCollection(ctx, upstreamURL)
 		contentType = "application/json"
 		if err == nil && upstreamPath == "/api/v2/admin/sessions" {
-			body, err = a.normalizeSiloSessions(body)
+			body, err = normalizeSiloSessions(body)
+			if err == nil {
+				body, err = a.dropIgnoredSessions(body)
+			}
 		}
 	} else {
 		body, contentType, err = a.fetchResponse(ctx, upstreamURL)
@@ -663,18 +727,19 @@ func (a *application) fetchCollection(ctx context.Context, upstreamURL url.URL) 
 }
 
 func (a *application) fetchResponse(ctx context.Context, upstreamURL url.URL) ([]byte, string, error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, upstreamURL.String(), nil)
-	if err != nil {
-		return nil, "", err
-	}
-	request.Header.Set("Accept", "application/json")
-	request.Header.Set("Authorization", "Bearer "+a.config.apiKey)
-
 	client := *a.client
 	if upstreamURL.Path == strings.TrimRight(a.config.siloURL.Path, "/")+"/api/v2/admin/system/build" {
 		client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	}
-	response, err := client.Do(request)
+	response, err := a.doSilo(ctx, &client, func() (*http.Request, error) {
+		request, err := http.NewRequestWithContext(ctx, http.MethodGet, upstreamURL.String(), nil)
+		if err != nil {
+			return nil, err
+		}
+		request.Header.Set("Accept", "application/json")
+		request.Header.Set("Authorization", "Bearer "+a.config.apiKey)
+		return request, nil
+	})
 	if err != nil {
 		return nil, "", err
 	}
@@ -723,4 +788,13 @@ func writeJSONError(w http.ResponseWriter, status int, message string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(map[string]string{"error": message})
+}
+
+// staticRoot is the embedded static directory.
+func staticRoot() fs.FS {
+	content, err := fs.Sub(staticFiles, "static")
+	if err != nil {
+		panic(err)
+	}
+	return content
 }

@@ -48,6 +48,7 @@ func TestLibraryRoutesAndPage(t *testing.T) {
 			name = "enabled"
 		}
 		t.Run(name, func(t *testing.T) {
+			t.Setenv("AUTH_MODE", "none")
 			endpoint, _ := url.Parse("http://silo:8080")
 			app := newApplication(config{siloURL: endpoint, libraryEnabled: enabled, timeout: defaultTimeout})
 			handler := app.routes()

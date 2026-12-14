@@ -1,12 +1,17 @@
 services:
   silo-monitor:
-    image: ghcr.io/safetyp1/silo-monitor:latest
+    image: ghcr.io/neilmc78/silo-monitor:latest
     pull_policy: always
     restart: unless-stopped
     environment:
       SILO_URL: ${SILO_URL:?Set SILO_URL in .env}
       SILO_API_KEY: ${SILO_API_KEY:?Set SILO_API_KEY in .env}
       IGNORE_USERS: ${IGNORE_USERS:-}
+      SILO_MONITOR_API_KEY: ${SILO_MONITOR_API_KEY:-}
+      AUTH_MODE: ${AUTH_MODE:-silo}
+      # A proxy on the host reaches the container from Docker's gateway address.
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.0/8,::1/128,172.16.0.0/12}
+      SILO_LAUNCH_SECRET: ${SILO_LAUNCH_SECRET:-}
       PLEX_URL: ${PLEX_URL:-}
       PLEX_TOKEN: ${PLEX_TOKEN:-}
       IFD_URL: ${IFD_URL:-}

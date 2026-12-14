@@ -18,7 +18,7 @@
   const sections = {
     system: [
       ["Page Indicators", ["heading", "status", "build"]],
-      ["Disk Usage", ["disk", "disk.heading", "disk.values", "disk.bars"]],
+      ["Disk Usage", ["disk", "disk.heading", "disk.values", "disk.bars", "disk.media", "disk.libraries"]],
       ["CPU", ["cpu", "cpu.heading", "cpu.value", "cpu.detail", "cpu.chart", "cpu.scale", "cpu.time", "cpu.processes"]],
       ["Bandwidth", ["network", "network.heading", "network.download", "network.upload", "network.detail", "network.chart", "network.scale", "network.time"]],
       ["InfiniDysk", ["ifd", "ifd.heading", "ifd.status", "ifd.fetched", "ifd.served", "ifd.connections", "ifd.chart", "ifd.scale", "ifd.time", "ifd.files", "ifd.speed", "ifd.bytes"]],
@@ -28,7 +28,7 @@
       ["Page Indicators", ["heading", "count", "badge"]],
       ["Session Appearance", ["cards", "adaptive", "posters", "title"]],
       ["Media Details", ["subtitle", "resolution", "tonemap", "audio", "bitrate"]],
-      ["Playback Details", ["source", "method", "client", "node", "profile", "progress", "ends", "user", "time"]],
+      ["Playback Details", ["source", "method", "client", "node", "profile", "progress", "user", "time", "ends"]],
     ],
     infrastructure: [
       ["Page Indicators", ["heading", "summary", "badge"]],
@@ -74,9 +74,16 @@
     const tabs = document.querySelector(".tab-list");
     for (const key of preferences.navOrder) {
       const tab = tabs.querySelector(`[data-tab="${key}"]`);
-      if (tab) tabs.append(tab);
+      if (!tab) continue;
+      tab.hidden = preferences.navHidden.includes(key);
+      tabs.append(tab);
     }
+    // If the open view's tab was hidden, move to the first visible tab.
+    const active = tabs.querySelector(".tab-button.active");
+    if (active?.hidden) tabs.querySelector(".tab-button:not([hidden])")?.click();
+    model.applyTheme(preferences);
     document.documentElement.style.setProperty("--chart-height", `${preferences.chartHeight}px`);
+    document.documentElement.style.setProperty("--session-text-scale", String(preferences.cardTextScale / 100));
     window.dispatchEvent(new CustomEvent("monitor-settings-change", { detail: { chartMinutes: preferences.chartMinutes, historyFilter: preferences.historyFilter } }));
   }
 
@@ -94,13 +101,34 @@
 
   function renderOptions(focusKey) {
     options.replaceChildren();
+    if (activeGroup === "appearance") {
+      renderAppearance(focusKey);
+      return;
+    }
     if (activeGroup === "navigation") {
       const order = makeSection("Bottom navigation");
       const visibleOrder = preferences.navOrder.filter(key => document.querySelector(`[data-tab="${key}"]`));
       visibleOrder.forEach((key, index) => {
-        const label = ({ system: "System", playing: "Playing", infrastructure: "Nodes", settings: "Settings", library: "Library", tasks: "Tasks" })[key];
-        const row = make("div", "settings-order-row");
+        const label = ({ system: "System", playing: "Playing", stats: "Stats", tasks: "Tasks", infrastructure: "Nodes", settings: "Settings", library: "Library" })[key];
+        const hidden = preferences.navHidden.includes(key);
+        const row = make("div", hidden ? "settings-order-row is-hidden" : "settings-order-row");
         row.append(make("span", "", label));
+        const eye = make("button", "icon-button");
+        eye.type = "button";
+        eye.title = key === "settings" ? "Settings is always shown" : `${hidden ? "Show" : "Hide"} ${label} tab`;
+        eye.setAttribute("aria-label", eye.title);
+        eye.setAttribute("aria-pressed", String(hidden));
+        eye.dataset.order = `${key}-visibility`;
+        eye.disabled = key === "settings";
+        const eyeIcon = make("span", `ui-icon ${hidden ? "icon-eye-off" : "icon-eye"}`);
+        eyeIcon.setAttribute("aria-hidden", "true");
+        eye.append(eyeIcon);
+        eye.addEventListener("click", () => {
+          preferences.navHidden = hidden ? preferences.navHidden.filter(item => item !== key) : [...preferences.navHidden, key];
+          commit();
+          renderOptions(`${key}-visibility`);
+        });
+        row.append(eye);
         for (const [direction, delta] of [["up", -1], ["down", 1]]) {
           const button = make("button", "icon-button");
           button.type = "button";
@@ -186,6 +214,27 @@
       graphs.append(durationLabel);
       options.append(graphs);
     }
+    if (activeGroup === "playing") {
+      const text = makeSection("Text Size");
+      const sizeLabel = make("label", "settings-height");
+      const size = make("input", "");
+      size.type = "range";
+      size.min = String(model.cardTextScale.min);
+      size.max = String(model.cardTextScale.max);
+      size.step = String(model.cardTextScale.step);
+      size.value = preferences.cardTextScale;
+      size.dataset.order = "card-text-scale";
+      size.setAttribute("aria-label", "Session card text size");
+      const output = make("output", "", `${preferences.cardTextScale}%`);
+      size.addEventListener("input", () => {
+        preferences.cardTextScale = Number(size.value);
+        output.textContent = `${size.value}%`;
+        commit();
+      });
+      sizeLabel.append(make("span", "", "Card text"), output, size);
+      text.append(sizeLabel, make("p", "settings-note", "Scales the text on each session card; 100% is the standard size. On narrow screens the user, start and end times stop growing once they fill their row."));
+      options.append(text);
+    }
     for (const [title, keys] of sections[activeGroup]) {
       const fields = makeSection(title);
       for (const key of keys) {
@@ -213,7 +262,94 @@
     if (focusKey) options.querySelector(`[data-order="${focusKey}"]`)?.focus();
   }
 
-  for (const [key, definition] of Object.entries({ ...model.groups, navigation: { label: "Navigation" }, transcoder: { label: "Transcoder" }, notifications: { label: "Notifications" } })) {
+  function renderAppearance(focusKey) {
+    const themeSection = makeSection("Theme");
+    const grid = make("div", "theme-grid");
+    for (const [key, label, description, [background, surface, accent, text]] of model.themes) {
+      const card = make("button", "theme-card");
+      card.type = "button";
+      card.dataset.order = `theme-${key}`;
+      card.setAttribute("aria-pressed", String(preferences.theme === key));
+      const preview = make("span", "theme-preview");
+      preview.style.background = background;
+      for (const color of [surface, accent, text]) {
+        const swatch = make("span");
+        swatch.style.background = color;
+        preview.append(swatch);
+      }
+      preview.setAttribute("aria-hidden", "true");
+      card.append(preview, make("strong", "", label), make("small", "", description));
+      card.addEventListener("click", () => {
+        preferences.theme = key;
+        commit();
+        renderOptions(`theme-${key}`);
+      });
+      grid.append(card);
+    }
+    themeSection.append(grid);
+
+    const accentSection = makeSection("Accent colour");
+    const accents = make("div", "accent-grid");
+    const swatch = (value, label, className = "accent-swatch") => {
+      const button = make("button", className);
+      button.type = "button";
+      button.title = label;
+      button.setAttribute("aria-label", label);
+      button.setAttribute("aria-pressed", String(preferences.accent === value));
+      button.dataset.order = `accent-${value || "default"}`;
+      if (value) button.style.setProperty("--swatch", value);
+      button.addEventListener("click", () => {
+        preferences.accent = value;
+        commit();
+        renderOptions(button.dataset.order);
+      });
+      return button;
+    };
+    accents.append(swatch("", "Theme default", "accent-swatch default"));
+    for (const [value, label] of model.accents) accents.append(swatch(value, label));
+    const custom = make("label", "accent-swatch accent-custom");
+    custom.title = "Custom colour";
+    const isCustom = preferences.accent && !model.accents.some(([value]) => value === preferences.accent);
+    custom.setAttribute("aria-pressed", String(!!isCustom));
+    if (isCustom) custom.style.background = preferences.accent;
+    const picker = document.createElement("input");
+    picker.type = "color";
+    picker.value = preferences.accent || "#ee8b9d";
+    picker.setAttribute("aria-label", "Custom accent colour");
+    picker.dataset.order = "accent-custom";
+    picker.addEventListener("input", () => {
+      preferences.accent = picker.value.toLowerCase();
+      model.applyTheme(preferences);
+      custom.style.background = picker.value;
+    });
+    picker.addEventListener("change", () => {
+      preferences.accent = picker.value.toLowerCase();
+      commit();
+      renderOptions("accent-custom");
+    });
+    custom.append(picker);
+    accents.append(custom);
+    accentSection.append(accents, make("p", "settings-note", "Used for buttons, highlights and the CPU graph. Theme default keeps each theme's own accent."));
+
+    const effects = makeSection("Effects");
+    const toggle = make("label", "settings-toggle");
+    const copy = make("span", "");
+    copy.append(make("span", "", "Animated effects"), make("small", "settings-note", "Console scanlines and blinking cursor, Matrix code rain. Off saves battery; reduced-motion devices always get still versions."));
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.checked = preferences.effects;
+    input.dataset.order = "effects";
+    input.addEventListener("change", () => {
+      preferences.effects = input.checked;
+      commit();
+    });
+    toggle.append(copy, input);
+    effects.append(toggle);
+    options.append(themeSection, accentSection, effects);
+    if (focusKey) options.querySelector(`[data-order="${focusKey}"]`)?.focus();
+  }
+
+  for (const [key, definition] of Object.entries({ appearance: { label: "Appearance" }, ...model.groups, navigation: { label: "Navigation" }, transcoder: { label: "Transcoder" }, notifications: { label: "Notifications" } })) {
     const button = make("button", "settings-menu-item");
     button.type = "button";
     const arrow = make("span", "", "\u203a");
@@ -260,12 +396,21 @@
   document.getElementById("reset-tab-settings").addEventListener("click", () => {
     if (!activeGroup || activeGroup === "transcoder" || activeGroup === "notifications") return;
     for (const [key, , , , defaultValue = true] of model.groups[activeGroup]?.options || []) preferences.visibility[`${activeGroup}.${key}`] = defaultValue;
-    if (activeGroup === "navigation") preferences.navOrder = [...model.navOrder];
+    if (activeGroup === "navigation") {
+      preferences.navOrder = [...model.navOrder];
+      preferences.navHidden = [];
+    }
+    if (activeGroup === "appearance") {
+      preferences.theme = model.defaultTheme;
+      preferences.accent = "";
+      preferences.effects = true;
+    }
     if (activeGroup === "system") {
       preferences.systemOrder = [...model.systemOrder];
       preferences.chartHeight = 140;
       preferences.chartMinutes = 5;
     }
+    if (activeGroup === "playing") preferences.cardTextScale = model.cardTextScale.default;
     commit();
     renderOptions();
   });

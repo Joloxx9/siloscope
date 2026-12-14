@@ -55,7 +55,7 @@ const state = {
   freshness: {},
   freshnessTimer: null,
   view: "system",
-  viewScroll: { system: 0, infrastructure: 0, playing: 0, history: 0, tasks: 0, settings: 0, library: 0 },
+  viewScroll: { system: 0, infrastructure: 0, playing: 0, history: 0, stats: 0, tasks: 0, settings: 0, library: 0 },
 };
 
 if (document.documentElement.dataset.libraryEnabled !== "true") {
@@ -128,9 +128,9 @@ function nextPaint() {
 }
 
 function redrawCharts() {
-  renderChart(elements.cpuChart, chartSeries("cpu"), "#ee8b9d", elements.cpuRangeStart);
+  renderChart(elements.cpuChart, chartSeries("cpu"), MonitorPreferences.color("--cpu"), elements.cpuRangeStart);
   renderNetworkChart();
-  renderChart(elements.ramChart, chartSeries("memory"), "#4bc7b1", elements.ramRangeStart);
+  renderChart(elements.ramChart, chartSeries("memory"), MonitorPreferences.color("--ram"), elements.ramRangeStart);
 }
 
 function formatUpdatedTime(date) {
@@ -350,7 +350,7 @@ function renderNetworkChart() {
   const visible = series.filter((point) => point.t >= start && point.t <= now);
   const maximum = bandwidthCeiling(visible);
 
-  for (const [key, color] of [["download", "#79b8ed"], ["upload", "#e6bd72"]]) {
+  for (const [key, color] of [["download", MonitorPreferences.color("--download")], ["upload", MonitorPreferences.color("--upload")]]) {
     const paths = seriesPaths(series, now, start, maximum, key);
     appendChartFill(svg, paths, color, key);
     for (const segment of paths) {
@@ -400,7 +400,7 @@ function updateScrub(svg, clientX) {
   const bounds = svg.getBoundingClientRect();
   const ratio = Math.min(1, Math.max(0, (clientX - bounds.left) / bounds.width));
   const markerRadius = 6 + (bounds.height > 0 ? 0.75 * 170 / bounds.height : 0.75);
-  const trackingColor = view.kind === "network" ? "#b8b8b8" : svg === elements.ramChart ? "#4bc7b1" : "#ee8b9d";
+  const trackingColor = view.kind === "network" ? MonitorPreferences.color("--crosshair") : svg === elements.ramChart ? MonitorPreferences.color("--ram") : MonitorPreferences.color("--cpu");
   const targetTime = view.start + ratio * (view.now - view.start);
   const sample = view.points.reduce((nearest, point) => (
     Math.abs(point.t - targetTime) < Math.abs(nearest.t - targetTime) ? point : nearest
@@ -410,7 +410,7 @@ function updateScrub(svg, clientX) {
   if (view.kind === "network") {
     svg.querySelectorAll(".chart-crosshair, .chart-scrub-point").forEach((element) => element.remove());
     svg.append(svgElement("line", { x1: x, y1: 0, x2: x, y2: 170, class: "chart-crosshair", stroke: trackingColor }));
-    for (const [key, color] of [["download", "#79b8ed"], ["upload", "#e6bd72"]]) {
+    for (const [key, color] of [["download", MonitorPreferences.color("--download")], ["upload", MonitorPreferences.color("--upload")]]) {
       if (sample[key] === null) continue;
       const y = 170 - (sample[key] / view.maximum) * 170;
       svg.append(svgElement("ellipse", {
@@ -561,7 +561,51 @@ function setLiveReadout(svg, value, detail) {
   }
 }
 
+// Library sizes come from Silo's catalog (GET /api/library-usage). Disks
+// report whole filesystems, so libraries on one NAS share show identical
+// figures; the catalog says how much of the share each library holds.
+let libraryUsage = [];
+let libraryUsageCheckedAt = 0;
+let lastDisks = null;
+
+async function loadLibraryUsage() {
+  try {
+    const response = await fetch("/api/library-usage", { cache: "no-store", signal: AbortSignal.timeout(10000) });
+    if (!response.ok) return;
+    const payload = await response.json();
+    if (Array.isArray(payload?.libraries)) libraryUsage = payload.libraries;
+    if (lastDisks) showDisks(lastDisks);
+  } catch {}
+}
+
+function formatGiB(gib) {
+  return gib >= 1024 ? { value: (gib / 1024).toFixed(1), unit: "TiB" } : { value: gib.toFixed(1), unit: "GiB" };
+}
+
+function formatBytes(bytes) {
+  const size = formatGiB(Number(bytes) / 1024 ** 3);
+  return `${size.value} ${size.unit}`;
+}
+
+function trimPath(path) {
+  return String(path || "").replace(/\/+$/, "").toLowerCase();
+}
+
+function libraryOnDisk(library, diskPath) {
+  const disk = trimPath(diskPath);
+  if (!disk) return false;
+  return (library.paths || []).some((raw) => {
+    const path = trimPath(raw);
+    return path === disk || path.startsWith(`${disk}/`) || disk.startsWith(`${path}/`);
+  });
+}
+
 function showDisks(disks) {
+  lastDisks = disks;
+  if (Date.now() - libraryUsageCheckedAt > 5 * 60_000) {
+    libraryUsageCheckedAt = Date.now();
+    loadLibraryUsage();
+  }
   elements.diskList.replaceChildren();
   const available = Array.isArray(disks)
     ? disks.filter((disk) => !disk.unavailable && Number.isFinite(disk.total_gb) && disk.total_gb > 0 && Number.isFinite(disk.used_gb) && disk.used_gb >= 0 && disk.used_gb <= disk.total_gb)
@@ -571,32 +615,82 @@ function showDisks(disks) {
     return;
   }
 
+  // Mounts with identical figures are one filesystem that Silo could not
+  // identify as shared (network and FUSE mounts), so show them once.
+  const groups = [];
   for (const disk of available) {
+    const key = disk.scratch ? `scratch:${groups.length}` : `${disk.used_gb}|${disk.total_gb}|${disk.stale === true}`;
+    const group = groups.find((candidate) => candidate.key === key);
+    if (group) group.disks.push(disk);
+    else groups.push({ key, disks: [disk] });
+  }
+  const mediaGroups = groups.filter((group) => !group.disks[0].scratch);
+  const anyPaths = available.some((disk) => disk.path);
+
+  for (const group of groups) {
+    const disk = group.disks[0];
     const used = Number(disk.used_gb);
     const total = Number(disk.total_gb);
     const percent = validPercent((used / total) * 100);
-    const row = elementWithClass("div", "disk-row");
+    const paths = group.disks.map((item) => item.path).filter(Boolean);
+    let libraries = [];
+    if (!disk.scratch) {
+      libraries = anyPaths ? libraryUsage.filter((library) => paths.some((path) => libraryOnDisk(library, path))) : [];
+      // One shared media mount and no path match (paths seen differently by
+      // Silo's scanner and its disk sampler): every library lives on it.
+      if (libraries.length === 0 && mediaGroups.length === 1) libraries = libraryUsage;
+    }
+    let label = "System disk";
+    if (!disk.scratch) {
+      const names = libraries.map((library) => library.name).filter(Boolean);
+      const folders = [...new Set(paths.map((path) => String(path).replace(/\/+$/, "").split("/").pop()).filter(Boolean))];
+      label = names.length > 0 && names.length <= 3 ? names.join(" + ")
+        : names.length > 3 ? "Media storage"
+        : folders.length > 0 ? folders.join(" + ")
+        : group.disks.length > 1 ? "Media storage"
+        : humanize(disk.role || "Media disk");
+    }
+    const row = elementWithClass("div", `disk-row${disk.scratch ? "" : " media-disk"}`);
     const summary = elementWithClass("div", "disk-summary");
-    const label = disk.scratch ? "System disk" : humanize(disk.role || "Media disk");
     const name = elementWithClass("span", "disk-name", label);
-    if (disk.path) name.title = disk.path;
+    if (paths.length) name.title = paths.join("\n");
     row.classList.toggle("stale-data", disk.stale === true);
     const track = elementWithClass("div", "disk-track");
     const fill = elementWithClass("div", `disk-fill${percent >= 90 ? " disk-danger" : percent >= 80 ? " disk-warning" : ""}`);
     fill.style.width = `${percent}%`;
     track.append(fill);
+    const usedSize = formatGiB(used);
+    const totalSize = formatGiB(total);
     summary.append(
       name,
       track,
-      elementWithClass("span", "disk-value", `${Math.round(percent)}% used · ${used.toFixed(1)} of ${total.toFixed(1)} GiB${disk.stale ? " · Stale" : ""}`),
+      elementWithClass("span", "disk-value", `${Math.round(percent)}% used · ${usedSize.value} ${usedSize.unit} of ${totalSize.value} ${totalSize.unit}${disk.stale ? " · Stale" : ""}`),
     );
+    if (libraries.length > 0) {
+      const list = elementWithClass("ul", "disk-libraries", "");
+      list.setAttribute("aria-label", "Library sizes");
+      for (const library of libraries) {
+        const item = elementWithClass("li", "disk-library", "");
+        const share = total > 0 ? Math.min(100, (Number(library.bytes) / 1024 ** 3 / total) * 100) : 0;
+        const bar = elementWithClass("span", "disk-library-bar", "");
+        bar.style.setProperty("--share", `${share}%`);
+        item.append(
+          elementWithClass("span", "disk-library-name", library.name || "Library"),
+          bar,
+          elementWithClass("span", "disk-library-size", `${formatBytes(library.bytes)} · ${Number(library.files).toLocaleString()} files`),
+        );
+        list.append(item);
+      }
+      summary.append(list);
+    }
+    const freeSize = formatGiB(total - used);
     const free = elementWithClass("div", "disk-free");
     const amount = elementWithClass("div", "disk-free-amount");
     amount.append(
-      elementWithClass("strong", "disk-free-number", (total - used).toFixed(1)),
-      elementWithClass("span", "disk-free-unit", "GiB"),
+      elementWithClass("strong", "disk-free-number", freeSize.value),
+      elementWithClass("span", "disk-free-unit", freeSize.unit),
     );
-    free.setAttribute("aria-label", `${(total - used).toFixed(1)} GiB free${disk.stale ? ", stale data" : ""}`);
+    free.setAttribute("aria-label", `${freeSize.value} ${freeSize.unit} free${disk.stale ? ", stale data" : ""}`);
     free.append(amount, elementWithClass("span", "disk-free-label", "free"));
     row.append(summary, free);
     elements.diskList.append(row);
@@ -640,16 +734,16 @@ function showResourceSample(payload, hostCPU = null) {
   setLiveReadout(elements.ramChart, ramValue, ramDetail);
   showDisks(system.disks);
 
-  renderChart(elements.cpuChart, chartSeries("cpu"), "#ee8b9d", elements.cpuRangeStart);
-  renderChart(elements.ramChart, chartSeries("memory"), "#4bc7b1", elements.ramRangeStart);
+  renderChart(elements.cpuChart, chartSeries("cpu"), MonitorPreferences.color("--cpu"), elements.cpuRangeStart);
+  renderChart(elements.ramChart, chartSeries("memory"), MonitorPreferences.color("--ram"), elements.ramRangeStart);
 }
 
 function recordResourceGap() {
   const now = Date.now();
   appendSample(state.cpu, { t: now, value: null });
   appendSample(state.memory, { t: now, value: null });
-  renderChart(elements.cpuChart, chartSeries("cpu"), "#ee8b9d", elements.cpuRangeStart);
-  renderChart(elements.ramChart, chartSeries("memory"), "#4bc7b1", elements.ramRangeStart);
+  renderChart(elements.cpuChart, chartSeries("cpu"), MonitorPreferences.color("--cpu"), elements.cpuRangeStart);
+  renderChart(elements.ramChart, chartSeries("memory"), MonitorPreferences.color("--ram"), elements.ramRangeStart);
 }
 
 function elementWithClass(tag, className, text) {
@@ -903,20 +997,9 @@ function createSessionCard(session) {
   }
 
   const copy = elementWithClass("div", "session-copy");
-  const subtitleRow = elementWithClass("div", "session-subtitle-row");
-  subtitleRow.append(elementWithClass("span", "session-subtitle", sessionSubtitle(session)));
-  const ends = PlaybackTime.endTime(session);
-  if (ends) {
-    const label = document.createElement("time");
-    label.className = "session-ends";
-    label.dateTime = ends.toISOString();
-    label.textContent = `Ends ${PlaybackTime.formatClock(ends)}`;
-    label.title = `Estimated finish: ${ends.toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
-    subtitleRow.append(label);
-  }
   copy.append(
     elementWithClass("div", "session-title", sessionTitle(session)),
-    subtitleRow,
+    elementWithClass("div", "session-subtitle", sessionSubtitle(session)),
   );
 
   const tags = elementWithClass("div", "session-tags");
@@ -959,12 +1042,25 @@ function createSessionCard(session) {
 
   const username = session.username || `User ${session.user_id || ""}`.trim();
   const footer = elementWithClass("div", "session-footer");
+  // Start time (or Plex state) and the estimated end time stack on the right,
+  // centred as one block against the avatar and username.
+  const when = elementWithClass("div", "session-when");
+  when.append(elementWithClass("span", "session-time", session.source === "plex"
+    ? humanize(session.playback_state || (session.is_paused ? "paused" : "playing"))
+    : `Started ${relativeTime(session.started_at)}`));
+  const ends = PlaybackTime.endTime(session);
+  if (ends) {
+    const endsLabel = document.createElement("time");
+    endsLabel.className = "session-ends";
+    endsLabel.dateTime = ends.toISOString();
+    endsLabel.textContent = `Ends ${PlaybackTime.formatClock(ends)}`;
+    endsLabel.title = `Estimated finish: ${ends.toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
+    when.append(endsLabel);
+  }
   footer.append(
     elementWithClass("span", "avatar", username.charAt(0).toUpperCase() || "?"),
     elementWithClass("span", "session-user", username),
-    elementWithClass("span", "session-time", session.source === "plex"
-      ? humanize(session.playback_state || (session.is_paused ? "paused" : "playing"))
-      : `Started ${relativeTime(session.started_at)}`),
+    when,
   );
   copy.append(footer);
   card.append(poster, copy);
@@ -1267,9 +1363,9 @@ async function loadNodeHistory(node) {
 }
 
 const NODE_SERIES = [
-  ["cpu_pct", "CPU", "#ee8b9d"],
-  ["mem_pct", "RAM", "#4bc7b1"],
-  ["gpu_pct", "GPU", "#79b8ed"],
+  ["cpu_pct", "CPU", "--cpu"],
+  ["mem_pct", "RAM", "--ram"],
+  ["gpu_pct", "GPU", "--download"],
 ];
 
 // createNodeHistory draws CPU, RAM and GPU for the selected range, with red
@@ -1279,9 +1375,9 @@ function createNodeHistory(node) {
   const range = nodeHistoryRange();
   const history = state.nodeHistory.get(String(node.id));
   const legend = elementWithClass("div", "node-history-legend");
-  for (const [, label, color] of NODE_SERIES) {
+  for (const [, label, token] of NODE_SERIES) {
     const item = elementWithClass("span", "node-history-key", label);
-    item.style.setProperty("--key-color", color);
+    item.style.setProperty("--key-color", `var(${token})`);
     legend.append(item);
   }
   legend.append(elementWithClass("span", "node-history-range", `Last ${range}`));
@@ -1293,7 +1389,8 @@ function createNodeHistory(node) {
   const samples = history?.range === range ? history.samples : [];
   const now = Date.now();
   const start = now - rangeSpan(range);
-  for (const [key, , color] of NODE_SERIES) {
+  for (const [key, , token] of NODE_SERIES) {
+    const color = MonitorPreferences.color(token);
     const points = samples.map((sample) => {
       const value = optionalMetric(sample[key]);
       return { t: Number(sample.t), value: value === null ? null : validPercent(value) };
@@ -1526,6 +1623,7 @@ window.addEventListener("pageshow", async () => {
   redrawCharts();
 });
 window.addEventListener("resize", () => window.requestAnimationFrame(redrawCharts));
+window.addEventListener("monitor-theme-change", () => window.requestAnimationFrame(redrawCharts));
 window.addEventListener("monitor-settings-change", event => {
   if ([2, 3, 4, 5].includes(event.detail?.chartMinutes)) state.chartMinutes = event.detail.chartMinutes;
   window.requestAnimationFrame(() => {
@@ -1545,8 +1643,8 @@ setupChartScrubbing(elements.cpuChart, elements.cpuValue, elements.cpuDetail);
 setupChartScrubbing(elements.ramChart, elements.ramValue, elements.ramDetail);
 setupNetworkChartScrubbing();
 renderRangePickers();
-renderChart(elements.cpuChart, chartSeries("cpu"), "#ee8b9d", elements.cpuRangeStart);
-renderChart(elements.ramChart, chartSeries("memory"), "#4bc7b1", elements.ramRangeStart);
+renderChart(elements.cpuChart, chartSeries("cpu"), MonitorPreferences.color("--cpu"), elements.cpuRangeStart);
+renderChart(elements.ramChart, chartSeries("memory"), MonitorPreferences.color("--ram"), elements.ramRangeStart);
 renderNetworkChart();
 
 async function initialize() {

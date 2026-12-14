@@ -1,32 +1,46 @@
-process.env.TZ = "Africa/Johannesburg";
-
-const { test } = require("node:test");
+// Unit tests for the Now Playing end-time estimate: node --test scripts/playback-time.test.cjs
+const test = require("node:test");
 const assert = require("node:assert/strict");
 const PlaybackTime = require("../static/playback-time.js");
-const now = Date.parse("2026-11-18T19:00:00+02:00");
 
-test("finish time uses remaining seconds in the viewer's time zone", () => {
-  for (const source of ["silo", "plex"]) {
-    const session = { source, file_duration: 7200, position_seconds: 1380 };
-    assert.equal(PlaybackTime.remainingSeconds(session), 5820);
-    assert.equal(PlaybackTime.formatClock(PlaybackTime.endTime(session, now)), "20:37");
-  }
-  assert.equal(PlaybackTime.formatClock(PlaybackTime.endTime({ file_duration: 18000, position_seconds: 0 }, now)), "00:00");
+const now = Date.UTC(2026, 10, 21, 17, 0, 0);
+
+test("ends after the time left, from now", () => {
+  const end = PlaybackTime.endTime({ file_duration: 3000, position_seconds: 1800 }, now);
+  assert.equal(end.getTime(), now + 1200 * 1000);
 });
 
-test("paused and unknown or invalid playback measurements have no estimate", () => {
-  assert.equal(PlaybackTime.endTime({ file_duration: 3600, position_seconds: 60, is_paused: true }, now), null);
-  for (const value of [undefined, null, "", "60", false, NaN, Infinity, -1]) {
-    assert.equal(PlaybackTime.endTime({ file_duration: value, position_seconds: 0 }, now), null);
-    assert.equal(PlaybackTime.endTime({ file_duration: 3600, position_seconds: value }, now), null);
-  }
-  assert.equal(PlaybackTime.endTime({ file_duration: 0, position_seconds: 0 }, now), null);
-  assert.equal(PlaybackTime.endTime(null, now), null);
-  assert.equal(PlaybackTime.endTime({ file_duration: 100, position_seconds: 0 }, NaN), null);
-  assert.equal(PlaybackTime.endTime({ file_duration: Number.MAX_VALUE, position_seconds: 0 }, now), null);
+test("accepts numbers sent as strings", () => {
+  assert.equal(PlaybackTime.remainingSeconds({ file_duration: "100", position_seconds: "40" }), 60);
 });
 
-test("an overrun clamps to now and zero position remains valid", () => {
-  assert.equal(PlaybackTime.endTime({ file_duration: 100, position_seconds: 160 }, now).getTime(), now);
-  assert.equal(PlaybackTime.endTime({ file_duration: 100, position_seconds: 0 }, now).getTime(), now + 100000);
+test("a position past the end means it ends now, not in the past", () => {
+  assert.equal(PlaybackTime.endTime({ file_duration: 100, position_seconds: 130 }, now).getTime(), now);
+});
+
+test("no end time when paused or when the numbers are missing or wrong", () => {
+  const cases = [
+    null,
+    { file_duration: 3000, position_seconds: 100, is_paused: true },
+    { position_seconds: 100 },
+    { file_duration: 3000 },
+    { file_duration: 0, position_seconds: 0 },
+    { file_duration: 3000, position_seconds: -5 },
+    { file_duration: "soon", position_seconds: 10 },
+  ];
+  for (const session of cases) assert.equal(PlaybackTime.endTime(session, now), null, JSON.stringify(session));
+  assert.equal(PlaybackTime.endsLabel({ file_duration: 3000, position_seconds: 100, is_paused: true }, now), "");
+});
+
+test("the clock follows the device's 12- or 24-hour style", () => {
+  const evening = new Date(2026, 10, 21, 18, 22);
+  const morning = new Date(2026, 10, 21, 9, 5);
+  assert.match(PlaybackTime.formatClock(evening, "en-US"), /^6:22\s?PM$/);
+  assert.equal(PlaybackTime.formatClock(evening, "en-GB"), "18:22");
+  assert.equal(PlaybackTime.formatClock(morning, "en-GB"), "09:05");
+});
+
+test("label reads Ends and the time", () => {
+  const session = { file_duration: 3000, position_seconds: 1800 };
+  assert.equal(PlaybackTime.endsLabel(session, now, "en-GB"), `Ends ${PlaybackTime.formatClock(new Date(now + 1200 * 1000), "en-GB")}`);
 });
