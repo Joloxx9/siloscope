@@ -17,7 +17,7 @@ if (typeof window !== "undefined" && window.fetch && location.pathname !== "/log
 const MonitorPreferences = (() => {
   const storageKey = "silo-monitor.ui.v1";
   const systemOrder = ["disk", "cpu", "network", "ifd", "memory"];
-  const navOrder = ["system", "playing", "stats", "tasks", "library", "infrastructure", "settings"];
+  const navOrder = ["system", "playing", "stats", "tasks", "subtitles", "library", "infrastructure", "settings"];
   // [key, label, description, preview: background, surface, accent, text]
   const themes = [
     ["silo", "Silo", "Silo's muted black", ["#141417", "#1c1c20", "#e8e8ec", "#a4a4ae"]],

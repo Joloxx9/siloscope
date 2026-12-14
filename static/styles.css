@@ -509,6 +509,10 @@ h1 {
   --icon-source: url("/icons/list-checks.svg");
 }
 
+.icon-subtitles {
+  --icon-source: url("/icons/captions.svg");
+}
+
 .icon-settings {
   --icon-source: url("/icons/settings.svg");
 }
@@ -557,6 +561,7 @@ h1 {
 .resource-section,
 .nodes-section,
 .jobs-section,
+.subtitles-section,
 .sessions-section {
   margin-bottom: 32px;
 }
@@ -2059,3 +2064,27 @@ button.stats-added-body:focus-visible { outline: 2px solid var(--primary); outli
 .connection-problem { margin: 0; color: var(--warning); font-size: 13px; overflow-wrap: anywhere; }
 .connection-status { margin: 0; overflow-wrap: anywhere; }
 .setup-card .connection-group legend { padding-top: 8px; }
+
+/* Subtitles view */
+.subtitle-ai { display: grid; gap: 16px; margin-bottom: 28px; }
+.subtitle-list-heading { margin: 0 0 8px; font-size: 17px; }
+.subtitle-stats { display: grid; gap: 6px; }
+.subtitle-stat { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.subtitle-stat strong { font-size: 14px; font-weight: 600; text-align: right; }
+.subtitle-languages { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0 0; text-align: left; }
+.subtitle-chip { padding: 2px 8px; border-radius: 999px; background: var(--surface-raised); color: var(--text); font-size: 12px; }
+.subtitle-error { color: #ff6b61; }
+.subtitle-path { font-size: 11px; opacity: 0.8; }
+.subtitle-filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin-bottom: 12px; }
+.subtitle-filters .subtitle-query { grid-column: 1 / -1; }
+.subtitle-filters select, .subtitle-filters input { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 6px; color: var(--text); background: var(--surface); font: inherit; }
+@media (min-width: 720px) {
+  .subtitle-filters { grid-template-columns: 180px 160px minmax(0, 1fr); }
+  .subtitle-filters .subtitle-query { grid-column: auto; }
+}
+.subtitle-actions { display: flex; justify-content: flex-end; gap: 16px; margin-top: 4px; }
+.subtitle-action { margin-left: 0; padding: 8px 0; text-decoration: none; }
+.job-row > .subtitle-action { display: block; margin-left: auto; }
+.subtitle-delete { color: #ff6b61; }
+.subtitle-action:disabled { opacity: 0.45; cursor: default; }
+#subtitle-status { margin: 4px 0 8px; }
