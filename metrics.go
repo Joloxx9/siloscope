@@ -20,11 +20,14 @@ import (
 // charts read whichever resolution covers the requested range.
 
 const (
-	metricMinute          = time.Minute
-	metricHour            = time.Hour
-	minuteRetention       = 7 * 24 * time.Hour
-	defaultMetricRetain   = 90 * 24 * time.Hour
-	nodeHealthFreshness   = 45 * time.Second
+	metricMinute        = time.Minute
+	metricHour          = time.Hour
+	minuteRetention     = 7 * 24 * time.Hour
+	defaultMetricRetain = 90 * 24 * time.Hour
+	nodeHealthFreshness = 45 * time.Second
+	// Node history is sampled less often than the host so Silo is asked for
+	// its node list only twice a minute while nobody has the panel open.
+	nodeMetricInterval    = 30 * time.Second
 	metricRollupLookback  = 48 * time.Hour
 	metricHostSource      = "host"
 	metricNodeSourcePrefx = "node:"
@@ -60,6 +63,7 @@ type metricRecorder struct {
 	bucket    time.Time
 	sources   map[string]*metricAccumulator
 	rolledTo  time.Time
+	nodesAt   time.Time
 }
 
 func newMetricRecorder(s *store) (*metricRecorder, error) {
@@ -300,6 +304,15 @@ type siloNodeSample struct {
 // check is stale reports as unhealthy and its last resource sample is
 // dropped, so an offline node never draws a flat line of old numbers.
 func (a *application) recordNodeMetrics(ctx context.Context, now time.Time) {
+	a.metrics.mu.Lock()
+	due := now.Sub(a.metrics.nodesAt) >= nodeMetricInterval
+	if due {
+		a.metrics.nodesAt = now
+	}
+	a.metrics.mu.Unlock()
+	if !due {
+		return
+	}
 	body, _, err := a.fetch(ctx, "nodes", "/api/v2/admin/nodes", a.config.cacheTTL)
 	if err != nil {
 		return
