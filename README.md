@@ -171,8 +171,6 @@ services:
       read_only: true
       tmpfs:
          - /tmp:size=1m,mode=1777
-      cap_drop:
-         - ALL
       security_opt:
          - no-new-privileges:true
       pids_limit: 32

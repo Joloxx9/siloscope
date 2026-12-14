@@ -14,9 +14,10 @@ RUN apk add --no-cache ca-certificates
 FROM scratch
 COPY --from=certificates /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=build /out/silo-monitor /silo-monitor
-COPY --from=build --chown=65532:65532 /out/data /data
+COPY --from=build /out/data /data
 
-USER 65532:65532
+# Runs as root, like the other containers on a typical Unraid host, so a
+# bind-mounted appdata folder works whoever owns it.
 ENV ACTIVITY_DATA_DIR=/data/activity
 ENV DATABASE_PATH=/data/siloscope.db
 ENV REPLACEMENT_DATA_DIR=/data/replacements
