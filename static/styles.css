@@ -315,12 +315,11 @@ h1 {
 }
 
 .tab-list {
-  display: grid;
-  width: min(100%, 480px);
+  display: flex;
+  width: min(100%, 640px);
   min-height: 52px;
   margin: 0 auto;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
+  gap: 2px;
 }
 
 .tab-button {
@@ -329,11 +328,13 @@ h1 {
   align-items: center;
   justify-content: center;
   flex-direction: column;
+  flex: 1 1 auto;
   gap: 3px;
-  padding: 3px 4px;
+  padding: 3px 2px;
   border: 0;
   border-radius: 8px;
   color: var(--muted);
+  white-space: nowrap;
   background: transparent;
   font-size: 10px;
   font-weight: 700;
@@ -343,6 +344,12 @@ h1 {
 
 .tab-button.active {
   color: var(--primary);
+}
+
+/* Polish labels are long: on narrow phones shrink them a little rather than overlap. */
+@media (max-width: 400px) {
+  .bottom-tabs { padding-inline: max(6px, env(safe-area-inset-left)); }
+  .tab-button { font-size: 9px; padding-inline: 1px; }
 }
 
 .settings-section { max-width: 680px; margin-inline: auto; }
