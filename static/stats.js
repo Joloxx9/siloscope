@@ -565,6 +565,17 @@ const MonitorStats = (() => {
       select.addEventListener("change", () => onChange(select.value));
       return select;
     };
+    if (!state.title) {
+      // Everyone, or one person (their accounts merged) from Ludzie.
+      const people = [...(state.people || [])].sort((a, b) => a.display_name.localeCompare(b.display_name, "pl"));
+      if (!people.length) void loadPeopleList();
+      const options = [["", "Wszyscy użytkownicy"], ...people.map(person => [String(person.id), person.display_name])];
+      if (state.person && !people.some(person => person.id === state.person)) options.push([String(state.person), state.data?.person?.display_name || "Wybrany użytkownik"]);
+      bar.append(group("Użytkownik", options, state.person ? String(state.person) : "", value => {
+        if (!value) { stopRenaming(); state.person = null; state.view = "overview"; load(); }
+        else openPerson(Number(value));
+      }));
+    }
     if (!state.person && !state.title) {
       bar.append(group("Widok", [["overview", "Przegląd"], ["users", "Użytkownicy"], ["libraries", "Biblioteki"]], state.view, value => { state.view = value; load(); }));
     }
@@ -572,6 +583,22 @@ const MonitorStats = (() => {
       group("Okres", RANGES, state.range, value => { state.range = value; load(); }),
     );
     return bar;
+  }
+
+  let peopleListPending = false;
+  async function loadPeopleList() {
+    if (peopleListPending) return;
+    peopleListPending = true;
+    try {
+      const response = await fetch("/api/people", { cache: "no-store", signal: AbortSignal.timeout(20000) });
+      const people = response.ok ? await response.json() : [];
+      if (Array.isArray(people) && people.length) {
+        state.people = people;
+        render();
+      }
+    } catch {
+      // The picker just keeps "Wszyscy użytkownicy" until the next render.
+    }
   }
 
   function openPerson(id) {

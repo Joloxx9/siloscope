@@ -1682,9 +1682,12 @@ h2 {
 
 /* Stats tab */
 .stats-section { max-width: 760px; margin-inline: auto; }
-.stats-root { display: grid; gap: 12px; }
-.stats-filters { display: flex; flex-wrap: wrap; gap: 8px; }
-.stats-select { flex: 1 1 140px; max-width: 220px; }
+.stats-root { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+.stats-root > * { min-width: 0; }
+/* Charts are drawn at the width measured when rendered; never let them widen the page. */
+.stats-chart svg { display: block; max-width: 100%; height: auto; }
+.stats-filters { display: flex; gap: 8px; }
+.stats-select { flex: 1 1 0; min-width: 0; max-width: 240px; text-overflow: ellipsis; }
 .stats-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .stats-filter {
   min-height: 36px; padding: 6px 14px;
