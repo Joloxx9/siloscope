@@ -33,7 +33,7 @@ const Broadcast = (() => {
     if (payload) Object.assign(options, { method: "POST", headers: { "Content-Type": "application/json", "X-Siloscope-Settings": "1" }, body: JSON.stringify(payload) });
     const response = await fetch(endpoint, options);
     const value = await response.json().catch(() => null);
-    if (!response.ok || !value) throw new Error(value?.error || `Request failed (HTTP ${response.status})`);
+    if (!response.ok || !value) throw new Error(value?.error || `Żądanie nie powiodło się (HTTP ${response.status})`);
     return value;
   }
 
@@ -46,17 +46,17 @@ const Broadcast = (() => {
 
   function renderRecipients() {
     const screen = kind() === "screen";
-    titleLabel.firstChild.textContent = screen ? "Title (optional)" : "Subject";
+    titleLabel.firstChild.textContent = screen ? "Tytuł (opcjonalnie)" : "Temat";
     title.required = !screen;
     message.maxLength = screen ? 2048 : 20000;
-    recipientsHeading.textContent = screen ? "People watching now" : "Users";
+    recipientsHeading.textContent = screen ? "Kto teraz ogląda" : "Użytkownicy";
     const items = screen
       ? sessions.map(session => ({ id: session.session_id, label: sessionLabel(session) }))
       : (info?.email.users || []).map(user => ({ id: user.id, label: `${user.username} <${user.email}>` }));
     const available = screen ? info?.screen.available : info?.email.available;
-    note.textContent = !info ? "Loading..."
-      : screen ? (available ? (items.length ? "The message appears on the player of each selected session." : "Nobody is watching on Silo right now.") : "This Silo server cannot show messages on players.")
-      : (available ? `Sent from ${info.email.from}, one email per user.${info.email.sending ? " Another broadcast is still sending." : ""}` : info.email.reason || "Email is not available.");
+    note.textContent = !info ? "Ładowanie..."
+      : screen ? (available ? (items.length ? "Wiadomość pojawi się w odtwarzaczu każdej zaznaczonej sesji." : "Nikt teraz nie ogląda w Silo.") : "Ten serwer Silo nie potrafi wyświetlać wiadomości w odtwarzaczach.")
+      : (available ? `Wysyłane z ${info.email.from}, jeden e-mail na użytkownika.${info.email.sending ? " Inna wysyłka jeszcze trwa." : ""}` : info.email.reason || "E-mail jest niedostępny.");
     recipients.replaceChildren(...items.map(item => {
       const label = node("label", "broadcast-recipient");
       const input = node("input");
@@ -79,26 +79,26 @@ const Broadcast = (() => {
     const available = screen ? info?.screen.available : info?.email.available && !info.email.sending;
     const count = selectedIds().length;
     send.disabled = sending || !available || count === 0 || !message.value.trim() || (!screen && !title.value.trim());
-    send.textContent = sending ? "Sending..." : `Send to ${count}`;
+    send.textContent = sending ? "Wysyłanie..." : `Wyślij (${count})`;
     for (const input of kindInputs) input.disabled = sending;
   }
 
   function renderRecent() {
     recent.replaceChildren();
     if (!info?.history_available) {
-      recent.append(node("li", "metric-detail", "History is off: set DATABASE_PATH to keep it."));
+      recent.append(node("li", "metric-detail", "Historia jest wyłączona: ustaw DATABASE_PATH, aby ją zachować."));
       return;
     }
     if (!info.recent.length) {
-      recent.append(node("li", "metric-detail", "Nothing sent yet."));
+      recent.append(node("li", "metric-detail", "Jeszcze nic nie wysłano."));
       return;
     }
     for (const item of info.recent) {
       const row = node("li", "broadcast-recent-row");
-      const when = new Intl.DateTimeFormat(undefined, { dateStyle: "short", timeStyle: "short" }).format(new Date(item.created_at));
+      const when = new Intl.DateTimeFormat("pl-PL", { dateStyle: "short", timeStyle: "short" }).format(new Date(item.created_at));
       row.append(node("strong", "", item.title || item.body.slice(0, 80)));
-      const counts = [`${item.sent} sent`, item.failed && `${item.failed} failed`, item.pending && `${item.pending} sending`].filter(Boolean).join(", ");
-      row.append(node("span", "metric-detail", `${item.kind === "email" ? "Email" : "On screen"} · ${when} · ${counts}`));
+      const counts = [`wysłane: ${item.sent}`, item.failed && `błędy: ${item.failed}`, item.pending && `w trakcie: ${item.pending}`].filter(Boolean).join(", ");
+      row.append(node("span", "metric-detail", `${item.kind === "email" ? "E-mail" : "Na ekranie"} · ${when} · ${counts}`));
       recent.append(row);
     }
   }
@@ -106,14 +106,14 @@ const Broadcast = (() => {
   function renderResults(list) {
     results.replaceChildren(...list.map(item => {
       const row = node("li", `broadcast-result broadcast-result-${item.status}`);
-      row.append(node("span", "", item.label), node("span", "broadcast-result-state", item.status === "sent" ? (item.error ? "Sent (not confirmed)" : "Sent") : item.status === "failed" ? `Failed: ${item.error}` : "Waiting"));
+      row.append(node("span", "", item.label), node("span", "broadcast-result-state", item.status === "sent" ? (item.error ? "Wysłane (niepotwierdzone)" : "Wysłane") : item.status === "failed" ? `Błąd: ${item.error}` : "Oczekuje"));
       return row;
     }));
   }
 
   async function load() {
     status.textContent = "";
-    note.textContent = "Loading...";
+    note.textContent = "Ładowanie...";
     try {
       const [value, live] = await Promise.all([api("/api/broadcast"), api("/api/sessions").catch(() => [])]);
       info = value;
@@ -132,7 +132,7 @@ const Broadcast = (() => {
       try {
         const record = await api(`/api/broadcast/${id}`);
         renderResults(record.recipients);
-        status.textContent = record.finished_at ? `Done: ${record.sent} sent, ${record.failed} failed.` : `Sending ${record.sent + record.failed + 1} of ${record.recipients.length}...`;
+        status.textContent = record.finished_at ? `Gotowe: wysłane ${record.sent}, błędy ${record.failed}.` : `Wysyłanie ${record.sent + record.failed + 1} z ${record.recipients.length}...`;
         if (!record.finished_at) return pollEmail(id);
         sending = false;
         await load();
@@ -149,26 +149,26 @@ const Broadcast = (() => {
     if (send.disabled) return;
     const screen = kind() === "screen";
     const ids = selectedIds();
-    if (!screen && !window.confirm(`Send this email to ${ids.length} ${ids.length === 1 ? "user" : "users"}?`)) return;
+    if (!screen && !window.confirm(`Wysłać ten e-mail do ${PL.count(ids.length, ["użytkownika", "użytkowników", "użytkowników"])}?`)) return;
     sending = true;
     updateSend();
     results.replaceChildren();
-    status.textContent = screen ? "Sending to each player..." : "Queuing emails...";
+    status.textContent = screen ? "Wysyłanie do każdego odtwarzacza..." : "Kolejkowanie e-maili...";
     try {
       if (screen) {
         const result = await api("/api/broadcast/screen", { title: title.value, message: message.value, session_ids: ids });
         renderResults(result.recipients);
         const sent = result.recipients.filter(item => item.status === "sent").length;
-        status.textContent = `Done: ${sent} of ${result.recipients.length} sent.`;
+        status.textContent = `Gotowe: wysłano ${sent} z ${result.recipients.length}.`;
         sending = false;
         await load();
       } else {
         const result = await api("/api/broadcast/email", { subject: title.value, message: message.value, user_ids: ids });
-        status.textContent = "Sending...";
+        status.textContent = "Wysyłanie...";
         pollEmail(result.id);
       }
     } catch (error) {
-      status.textContent = error.name === "TimeoutError" ? "No answer in time. Check the history before sending again." : error.message;
+      status.textContent = error.name === "TimeoutError" ? "Brak odpowiedzi na czas. Sprawdź historię przed ponowną wysyłką." : error.message;
       sending = false;
       updateSend();
     }

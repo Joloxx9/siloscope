@@ -47,7 +47,7 @@ if (typeof document !== "undefined") (() => {
     chart.querySelectorAll(".chart-crosshair, .chart-scrub-point").forEach(node => node.remove());
     if (selectedX === null || !points.length) {
       readout(snapshot?.available ? snapshot.history?.at(-1) : null);
-      element("chart-time").textContent = "Now";
+      element("chart-time").textContent = "Teraz";
       return;
     }
     const bounds = chart.getBoundingClientRect();
@@ -71,7 +71,7 @@ if (typeof document !== "undefined") (() => {
     points = history.filter(point => point.t >= start && point.t <= now);
     maximum = bandwidthCeiling(points);
     chart.replaceChildren();
-    chart.setAttribute("aria-label", `InfiniDysk fetched and served throughput over the last ${minutes} minutes`);
+    chart.setAttribute("aria-label", `Przepustowość pobierania i serwowania InfiniDysk z ostatnich ${minutes} min`);
     for (const percent of [0, 25, 50, 75, 100]) {
       const position = 170 - percent / 100 * 170;
       chart.append(svgElement("line", { x1: 0, x2: 600, y1: position, y2: position, class: "chart-grid" }));
@@ -84,7 +84,7 @@ if (typeof document !== "undefined") (() => {
     chart.append(svgElement("rect", { x: 0, y: 0, width: 600, height: 170, class: "chart-hit-area" }));
     element("scale-max").textContent = InfiniDysk.bytes(maximum, true);
     element("scale-mid").textContent = InfiniDysk.bytes(maximum / 2, true);
-    element("range-start").textContent = history.length ? historyLabel(duration) : "Starting now";
+    element("range-start").textContent = history.length ? historyLabel(duration) : "Rozpoczęte teraz";
     scrub();
   }
 
@@ -94,17 +94,17 @@ if (typeof document !== "undefined") (() => {
     const available = snapshot.available;
     const filesAvailable = snapshot.files_available;
     const status = element("status");
-    status.textContent = available && filesAvailable ? "Live" : available ? "Partial" : "Unavailable";
+    status.textContent = available && filesAvailable ? "Na żywo" : available ? "Częściowo" : "Niedostępne";
     status.className = `status ${available && filesAvailable ? "status-live" : "status-waiting"}`;
     panel.classList.toggle("ifd-stale", !available);
     const message = element("message");
     message.hidden = available;
-    message.textContent = snapshot.sampled_at ? `Last sample ${formatSampleTime(snapshot.sampled_at)}` : "Awaiting InfiniDysk statistics";
+    message.textContent = snapshot.sampled_at ? `Ostatni pomiar ${formatSampleTime(snapshot.sampled_at)}` : "Oczekiwanie na statystyki InfiniDysk";
     element("connections").textContent = available && Number.isFinite(snapshot.connections) ? snapshot.connections : "--";
     const files = filesAvailable ? snapshot.files || [] : [];
     element("file-count").textContent = filesAvailable ? String(files.length) : "--";
     element("files-message").hidden = filesAvailable && files.length > 0;
-    element("files-message").textContent = filesAvailable ? "No active files" : "File activity unavailable";
+    element("files-message").textContent = filesAvailable ? "Brak aktywnych plików" : "Aktywność plików niedostępna";
     const list = element("file-list");
     const existing = new Map([...list.children].map(node => [node.dataset.id, node]));
     for (const file of files) {
@@ -125,9 +125,9 @@ if (typeof document !== "undefined") (() => {
         list.append(row);
       }
       existing.delete(file.id);
-      row.querySelector(".ifd-file-name").textContent = file.fileName || "Unnamed file";
-      row.querySelector(".ifd-file-speed").textContent = `Fetching ${InfiniDysk.bytes(file.fetch_bps, true)}`;
-      row.querySelector(".ifd-file-bytes").textContent = `${InfiniDysk.bytes(file.bytesFetched)} fetched`;
+      row.querySelector(".ifd-file-name").textContent = file.fileName || "Plik bez nazwy";
+      row.querySelector(".ifd-file-speed").textContent = `Pobieranie ${InfiniDysk.bytes(file.fetch_bps, true)}`;
+      row.querySelector(".ifd-file-bytes").textContent = `pobrano ${InfiniDysk.bytes(file.bytesFetched)}`;
     }
     for (const row of existing.values()) row.remove();
     renderChart();
@@ -138,7 +138,7 @@ if (typeof document !== "undefined") (() => {
     pending = true;
     try {
       const response = await fetch("/api/ifd", { signal: AbortSignal.timeout(8000), cache: "no-store" });
-      if (!response.ok) throw new Error("Unavailable");
+      if (!response.ok) throw new Error("Niedostępne");
       snapshot = await response.json();
     } catch {
       if (snapshot) snapshot = { ...snapshot, available: false, files_available: false };

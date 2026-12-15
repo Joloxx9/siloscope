@@ -252,7 +252,7 @@ func (app *application) peopleJSON(writer http.ResponseWriter, request *http.Req
 	writer.Header().Set("Cache-Control", "no-store")
 	writer.Header().Set("Content-Type", "application/json")
 	if app.store == nil {
-		writeJSONError(writer, http.StatusServiceUnavailable, "History storage is not configured")
+		writeJSONError(writer, http.StatusServiceUnavailable, "Zapisywanie historii nie jest skonfigurowane")
 		return
 	}
 	ctx := request.Context()
@@ -267,14 +267,14 @@ func (app *application) peopleJSON(writer http.ResponseWriter, request *http.Req
 		decoder := json.NewDecoder(http.MaxBytesReader(writer, request.Body, 4096))
 		decoder.DisallowUnknownFields()
 		if decoder.Decode(&input) != nil {
-			writeJSONError(writer, http.StatusBadRequest, "Invalid request")
+			writeJSONError(writer, http.StatusBadRequest, "Nieprawidłowe żądanie")
 			return
 		}
 		var err error
 		switch input.Action {
 		case "link":
 			if len(input.AccountIDs) < 2 || len(input.AccountIDs) > 20 {
-				writeJSONError(writer, http.StatusBadRequest, "Choose at least two accounts")
+				writeJSONError(writer, http.StatusBadRequest, "Wybierz co najmniej dwa konta")
 				return
 			}
 			ids := make([]string, len(input.AccountIDs))
@@ -289,22 +289,22 @@ func (app *application) peopleJSON(writer http.ResponseWriter, request *http.Req
 		case "rename":
 			name := strings.TrimSpace(input.DisplayName)
 			if name == "" || len([]rune(name)) > 100 {
-				writeJSONError(writer, http.StatusBadRequest, "Name must be 1 to 100 characters")
+				writeJSONError(writer, http.StatusBadRequest, "Nazwa musi mieć od 1 do 100 znaków")
 				return
 			}
 			_, err = app.store.db.ExecContext(ctx, `UPDATE people SET display_name = ?, name_manual = 1, updated_at = ? WHERE id = ?`, name, time.Now().UnixMilli(), input.PersonID)
 		default:
-			writeJSONError(writer, http.StatusBadRequest, "Unknown action")
+			writeJSONError(writer, http.StatusBadRequest, "Nieznana akcja")
 			return
 		}
 		if err != nil {
-			writeJSONError(writer, http.StatusBadRequest, "The change could not be saved")
+			writeJSONError(writer, http.StatusBadRequest, "Nie udało się zapisać zmiany")
 			return
 		}
 	}
 	people, err := app.store.listPeople(ctx)
 	if err != nil {
-		writeJSONError(writer, http.StatusInternalServerError, "People could not be read")
+		writeJSONError(writer, http.StatusInternalServerError, "Nie udało się odczytać osób")
 		return
 	}
 	_ = json.NewEncoder(writer).Encode(people)

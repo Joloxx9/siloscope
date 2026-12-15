@@ -77,17 +77,17 @@ func (session notificationSession) notificationDetail(source string) string {
 	title := strings.TrimSpace(session.Title)
 	switch strings.ToLower(strings.TrimSpace(session.MediaType)) {
 	case "episode", "tv", "show", "series":
-		label = "TV"
+		label = "Serial"
 		if series := strings.TrimSpace(session.Series); series != "" {
 			title = series
 		}
 	case "movie":
-		label = "Movie"
+		label = "Film"
 	case "track", "music", "audio":
-		label = "Music"
+		label = "Muzyka"
 	}
 	if title == "" {
-		title = "Unknown title"
+		title = "Nieznany tytuł"
 	}
 	body := label + ": " + title
 	name := strings.TrimSpace(session.Username)
@@ -128,9 +128,9 @@ func (service *notificationService) observeDisks(disks []notificationDisk, sampl
 		if key == "" {
 			key = fmt.Sprintf("%s:%t", disk.Role, disk.Scratch)
 		}
-		label := "Media disk"
+		label := "Dysk z mediami"
 		if disk.Scratch {
-			label = "System disk"
+			label = "Dysk systemowy"
 		} else if disk.Role != "" {
 			label = disk.Role
 		}
@@ -140,7 +140,7 @@ func (service *notificationService) observeDisks(disks []notificationDisk, sampl
 				continue
 			}
 			if percent >= float64(device.Rules.DiskThreshold) && !device.DiskActive[key] {
-				message := pushMessage{Title: "High disk usage", Body: fmt.Sprintf("%s usage exceeded %d%%", label, device.Rules.DiskThreshold), Tag: fmt.Sprintf("disk-high-%x", sha256.Sum256([]byte(key))), URL: "/?view=system"}
+				message := pushMessage{Title: "Wysoka zajętość dysku", Body: fmt.Sprintf("%s: zajętość przekroczyła %d%%", label, device.Rules.DiskThreshold), Tag: fmt.Sprintf("disk-high-%x", sha256.Sum256([]byte(key))), URL: "/?view=system"}
 				if service.enqueue(id, message) {
 					if device.DiskActive == nil {
 						device.DiskActive = make(map[string]bool)
@@ -189,7 +189,7 @@ func (service *notificationService) observeCPU(sample resourceHistorySample, now
 				changed = true
 			}
 			if sampledAt.Sub(device.HighSince) >= time.Duration(device.Rules.Minutes)*time.Minute && now.Sub(device.LastCPU) >= time.Duration(device.Rules.Cooldown)*time.Minute {
-				message := pushMessage{Title: "Sustained high CPU", Body: fmt.Sprintf("CPU is %.0f%%, above %d%% for at least %d minutes.", *sample.CPU, device.Rules.Threshold, device.Rules.Minutes), Tag: "cpu-high", URL: "/?view=system"}
+				message := pushMessage{Title: "Długotrwale wysokie CPU", Body: fmt.Sprintf("CPU: %.0f%%, powyżej %d%% przez co najmniej %d min.", *sample.CPU, device.Rules.Threshold, device.Rules.Minutes), Tag: "cpu-high", URL: "/?view=system"}
 				if service.enqueue(id, message) {
 					device.LastCPU = now
 					device.CPUActive = true
@@ -202,7 +202,7 @@ func (service *notificationService) observeCPU(sample resourceHistorySample, now
 				changed = true
 			}
 			if device.CPUActive && *sample.CPU <= float64(max(0, device.Rules.Threshold-5)) {
-				if !device.Rules.Recovery || service.enqueue(id, pushMessage{Title: "CPU recovered", Body: fmt.Sprintf("CPU usage is now %.0f%%.", *sample.CPU), Tag: "cpu-recovery", URL: "/?view=system"}) {
+				if !device.Rules.Recovery || service.enqueue(id, pushMessage{Title: "CPU wróciło do normy", Body: fmt.Sprintf("Użycie CPU wynosi teraz %.0f%%.", *sample.CPU), Tag: "cpu-recovery", URL: "/?view=system"}) {
 					device.CPUActive = false
 					changed = true
 				}
@@ -277,11 +277,11 @@ func (service *notificationService) observeSessions(source string, sessions []no
 				if len(matches) == 0 {
 					continue
 				}
-				body := fmt.Sprintf("%s: %d new %s event(s).", source, len(matches), strings.ToLower(kind))
+				body := fmt.Sprintf("%s: nowe zdarzenia (%s): %d.", source, map[string]string{"Playback": "odtwarzanie", "Transcode": "transkodowanie"}[kind], len(matches))
 				if device.Rules.Details && len(matches) == 1 {
 					body = matches[0].notificationDetail(source)
 				}
-				if service.enqueue(id, pushMessage{Title: kind + " started", Body: body, Tag: source + "-" + strings.ToLower(kind), URL: "/?view=playing"}) && kind == "Transcode" {
+				if service.enqueue(id, pushMessage{Title: map[string]string{"Playback": "Rozpoczęto odtwarzanie", "Transcode": "Rozpoczęto transkodowanie"}[kind], Body: body, Tag: source + "-" + strings.ToLower(kind), URL: "/?view=playing"}) && kind == "Transcode" {
 					for _, session := range matches {
 						pending[session.key()].Notify = false
 					}

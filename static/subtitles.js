@@ -18,7 +18,7 @@ const Subtitles = (() => {
   const status = document.getElementById("subtitle-status");
   const list = document.getElementById("subtitle-list");
   const more = document.getElementById("subtitle-more");
-  const providers = { translated: "AI translated", transcribed: "AI transcribed", upload: "Uploaded", opensubtitles: "OpenSubtitles", subdl: "SubDL", subsource: "SubSource" };
+  const providers = { translated: "Tłumaczenie AI", transcribed: "Transkrypcja AI", upload: "Wgrane", opensubtitles: "OpenSubtitles", subdl: "SubDL", subsource: "SubSource" };
   let timer = null, aiInFlight = false, activeJobs = 0, listLoaded = false, listRequest = 0, nextCursor = "", filterTimer = null;
   const stopping = new Set();
 
@@ -37,11 +37,11 @@ const Subtitles = (() => {
     const at = Date.parse(iso);
     if (!Number.isFinite(at)) return "";
     const minutes = Math.max(0, Math.round((Date.now() - at) / 60_000));
-    if (minutes < 1) return "just now";
-    if (minutes < 60) return `${minutes} min ago`;
+    if (minutes < 1) return "przed chwilą";
+    if (minutes < 60) return `${minutes} min temu`;
     const hours = Math.floor(minutes / 60);
-    if (hours < 48) return `${hours} h ago`;
-    return new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(at);
+    if (hours < 48) return `${hours} godz. temu`;
+    return new Intl.DateTimeFormat("pl-PL", { dateStyle: "medium" }).format(at);
   }
 
   function episodeLabel(season, episode) {
@@ -52,7 +52,7 @@ const Subtitles = (() => {
   function languageName(code) {
     if (!code) return "";
     try {
-      return new Intl.DisplayNames(undefined, { type: "language" }).of(code) || code.toUpperCase();
+      return new Intl.DisplayNames("pl", { type: "language" }).of(code) || code.toUpperCase();
     } catch {
       return code.toUpperCase();
     }
@@ -74,15 +74,15 @@ const Subtitles = (() => {
   // --- AI jobs ---
 
   const STATES = {
-    pending: ["queued", "Queued"], queued: ["queued", "Queued"], running: ["running", "Running"],
-    completed: ["online", "Done"], failed: ["error", "Failed"], cancelled: ["queued", "Stopped"],
+    pending: ["queued", "W kolejce"], queued: ["queued", "W kolejce"], running: ["running", "W toku"],
+    completed: ["online", "Gotowe"], failed: ["error", "Błąd"], cancelled: ["queued", "Zatrzymane"],
   };
 
   function jobRow(job, active) {
     const item = node("li", "job-row");
     const heading = node("div", "job-heading");
     const copy = node("div", "job-copy");
-    copy.append(node("strong", "job-title", job.title || `File ${job.media_file_id}`));
+    copy.append(node("strong", "job-title", job.title || `Plik ${job.media_file_id}`));
     const episode = [episodeLabel(job.season_number, job.episode_number), job.episode_title].filter(Boolean).join(" ");
     if (episode) copy.append(node("span", "job-subtitle", episode));
     heading.append(copy);
@@ -93,10 +93,10 @@ const Subtitles = (() => {
     item.append(heading);
     const languages = [job.source_language, job.target_language].filter(Boolean).map(value => value.toUpperCase()).join(" → ");
     const meta = [
-      `${capitalize(job.kind || "subtitle")}${languages ? ` ${languages}` : ""}`,
+      `${PL.jobKind(job.kind)}${languages ? ` ${languages}` : ""}`,
       active && job.progress_message,
       job.model || job.engine,
-      job.requested_by && `by ${job.requested_by}`,
+      job.requested_by && `zlecił ${job.requested_by}`,
       ago(active ? job.created_at : job.updated_at),
     ].filter(Boolean);
     item.append(node("p", "metric-detail job-meta", meta.join(" · ")));
@@ -111,7 +111,7 @@ const Subtitles = (() => {
         track.append(fill);
         item.append(track);
       }
-      const stop = node("button", "settings-command subtitle-action", stopping.has(job.id) ? "Stopping…" : "Stop");
+      const stop = node("button", "settings-command subtitle-action", stopping.has(job.id) ? "Zatrzymywanie…" : "Zatrzymaj");
       stop.type = "button";
       stop.disabled = stopping.has(job.id);
       stop.addEventListener("click", () => void stopJob(job, stop));
@@ -121,14 +121,14 @@ const Subtitles = (() => {
   }
 
   async function stopJob(job, button) {
-    if (!window.confirm(`Stop the ${job.kind || "AI"} job for ${job.title || `file ${job.media_file_id}`}?`)) return;
+    if (!window.confirm(`Zatrzymać zadanie „${PL.jobKind(job.kind)}” dla ${job.title || `pliku ${job.media_file_id}`}?`)) return;
     stopping.add(job.id);
     button.disabled = true;
-    button.textContent = "Stopping…";
+    button.textContent = "Zatrzymywanie…";
     try {
       await send(`/api/subtitles/ai/${encodeURIComponent(job.id)}/cancel`, "POST");
     } catch (error) {
-      window.alert(`Could not stop the job: ${error.message}`);
+      window.alert(`Nie udało się zatrzymać zadania: ${error.message}`);
     } finally {
       stopping.delete(job.id);
       void refreshAI();
@@ -138,9 +138,9 @@ const Subtitles = (() => {
   function countsLine(label, counts) {
     if (!counts) return null;
     const parts = [
-      `${counts.completed || 0} done`,
-      counts.failed ? `${counts.failed} failed` : "",
-      counts.cancelled ? `${counts.cancelled} stopped` : "",
+      `gotowe: ${counts.completed || 0}`,
+      counts.failed ? `błędy: ${counts.failed}` : "",
+      counts.cancelled ? `zatrzymane: ${counts.cancelled}` : "",
     ].filter(Boolean);
     const row = node("div", "subtitle-stat");
     row.append(node("span", "metric-detail", label), node("strong", "", parts.join(" · ")));
@@ -162,22 +162,22 @@ const Subtitles = (() => {
     const recent = data.recent || [];
     activeJobs = active.length;
     badge.textContent = activeJobs > 99 ? "99+" : String(activeJobs);
-    badge.setAttribute("aria-label", `${activeJobs} AI subtitle ${activeJobs === 1 ? "job" : "jobs"}`);
+    badge.setAttribute("aria-label", `Zadania napisów AI: ${activeJobs}`);
     badge.hidden = activeJobs === 0;
 
     const stats = node("div", "subtitle-stats");
-    stats.append(...[countsLine("Last 24 hours", data.last_24h), countsLine("Last 7 days", data.last_7d), countsLine("All time", data.all_time)].filter(Boolean));
+    stats.append(...[countsLine("Ostatnie 24 godziny", data.last_24h), countsLine("Ostatnie 7 dni", data.last_7d), countsLine("Od początku", data.all_time)].filter(Boolean));
     const languages = (data.languages || []).filter(entry => entry.count > 0);
     if (languages.length) {
       const chips = node("p", "subtitle-languages metric-detail");
-      chips.append(node("span", "", "Translated into: "));
+      chips.append(node("span", "", "Tłumaczono na: "));
       chips.append(...languages.map(entry => node("span", "subtitle-chip", `${languageName(entry.language)} ${entry.count}`)));
       stats.append(chips);
     }
 
-    const parts = [node("h3", "subtitle-list-heading", "AI subtitles"), stats];
-    parts.push(active.length ? group("Running now", active.map(job => jobRow(job, true))) : node("p", "metric-detail job-unavailable", "No AI job is running."));
-    if (recent.length) parts.push(group("Recently finished", recent.slice(0, RECENT_SHOWN).map(job => jobRow(job, false)), Math.min(recent.length, RECENT_SHOWN)));
+    const parts = [node("h3", "subtitle-list-heading", "Napisy AI"), stats];
+    parts.push(active.length ? group("Teraz w toku", active.map(job => jobRow(job, true))) : node("p", "metric-detail job-unavailable", "Żadne zadanie AI nie jest uruchomione."));
+    if (recent.length) parts.push(group("Ostatnio zakończone", recent.slice(0, RECENT_SHOWN).map(job => jobRow(job, false)), Math.min(recent.length, RECENT_SHOWN)));
     aiArea.replaceChildren(...parts);
   }
 
@@ -192,7 +192,7 @@ const Subtitles = (() => {
     } catch (error) {
       activeJobs = 0;
       badge.hidden = true;
-      aiArea.replaceChildren(node("p", "metric-detail job-unavailable", `AI subtitles: ${error.name === "TimeoutError" ? "request timed out" : error.message}`));
+      aiArea.replaceChildren(node("p", "metric-detail job-unavailable", `Napisy AI: ${error.name === "TimeoutError" ? "przekroczono czas oczekiwania" : error.message}`));
     } finally {
       aiInFlight = false;
       schedule();
@@ -205,7 +205,7 @@ const Subtitles = (() => {
     const item = node("li", "job-row subtitle-row");
     const heading = node("div", "job-heading");
     const copy = node("div", "job-copy");
-    copy.append(node("strong", "job-title", subtitle.media_title || `File ${subtitle.media_file_id}`));
+    copy.append(node("strong", "job-title", subtitle.media_title || `Plik ${subtitle.media_file_id}`));
     if (subtitle.release_name) copy.append(node("span", "job-subtitle", subtitle.release_name));
     heading.append(copy, node("span", "job-state", (subtitle.language || "?").toUpperCase()));
     item.append(heading);
@@ -213,7 +213,7 @@ const Subtitles = (() => {
       providers[subtitle.provider] || capitalize(subtitle.provider),
       subtitle.format && subtitle.format.toUpperCase(),
       subtitle.hearing_impaired && "SDH",
-      subtitle.uploader_username && `by ${subtitle.uploader_username}`,
+      subtitle.uploader_username && `wgrał ${subtitle.uploader_username}`,
       ago(subtitle.created_at),
     ].filter(Boolean);
     item.append(node("p", "metric-detail job-meta", meta.join(" · ")));
@@ -222,10 +222,10 @@ const Subtitles = (() => {
       item.append(path);
     }
     const actions = node("div", "subtitle-actions");
-    const download = node("a", "settings-command subtitle-action", "Download");
+    const download = node("a", "settings-command subtitle-action", "Pobierz");
     download.href = `/api/subtitles/${encodeURIComponent(subtitle.id)}/download`;
     download.setAttribute("download", "");
-    const remove = node("button", "settings-command subtitle-action subtitle-delete", "Delete");
+    const remove = node("button", "settings-command subtitle-action subtitle-delete", "Usuń");
     remove.type = "button";
     remove.addEventListener("click", () => void deleteSubtitle(subtitle, item, remove));
     actions.append(download, remove);
@@ -235,17 +235,17 @@ const Subtitles = (() => {
 
   async function deleteSubtitle(subtitle, item, button) {
     const name = [subtitle.media_title, (subtitle.language || "").toUpperCase(), providers[subtitle.provider] || subtitle.provider].filter(Boolean).join(" · ");
-    if (!window.confirm(`Delete this subtitle from Silo?\n\n${name}\n${subtitle.release_name || ""}\n\nPlayers will no longer offer it.`)) return;
+    if (!window.confirm(`Usunąć te napisy z Silo?\n\n${name}\n${subtitle.release_name || ""}\n\nOdtwarzacze przestaną je proponować.`)) return;
     button.disabled = true;
-    button.textContent = "Deleting…";
+    button.textContent = "Usuwanie…";
     try {
       await send(`/api/subtitles/${encodeURIComponent(subtitle.id)}`, "DELETE");
       item.remove();
-      status.textContent = "Subtitle deleted.";
+      status.textContent = "Napisy usunięte.";
     } catch (error) {
       button.disabled = false;
-      button.textContent = "Delete";
-      status.textContent = `Could not delete: ${error.message}`;
+      button.textContent = "Usuń";
+      status.textContent = `Nie udało się usunąć: ${error.message}`;
     }
   }
 
@@ -262,7 +262,7 @@ const Subtitles = (() => {
     const params = currentFilters();
     if (append && nextCursor) params.set("cursor", nextCursor);
     more.disabled = true;
-    if (!append) status.textContent = "Loading subtitles…";
+    if (!append) status.textContent = "Ładowanie napisów…";
     try {
       const response = await fetch(`/api/subtitles?${params}`, { cache: "no-store", signal: AbortSignal.timeout(15_000) });
       const value = await response.json().catch(() => null);
@@ -275,13 +275,13 @@ const Subtitles = (() => {
       more.hidden = !nextCursor;
       listLoaded = true;
       const total = Number(value.total) || 0;
-      summary.textContent = `${total} stored`;
+      summary.textContent = `Zapisane: ${total}`;
       const filtered = params.has("provider") || params.has("language") || params.has("q");
-      status.textContent = total === 0 ? (filtered ? "No subtitle matches these filters." : "Silo has no stored subtitles.")
-        : `${total} ${filtered ? "matching" : "stored"} · ${value.uploads || 0} uploaded · ${value.provider_downloads || 0} from providers and AI`;
+      status.textContent = total === 0 ? (filtered ? "Żadne napisy nie pasują do filtrów." : "Silo nie ma zapisanych napisów.")
+        : `${filtered ? "Pasujące" : "Zapisane"}: ${total} · wgrane: ${value.uploads || 0} · od dostawców i AI: ${value.provider_downloads || 0}`;
     } catch (error) {
       if (request !== listRequest) return;
-      status.textContent = `Subtitles: ${error.name === "TimeoutError" ? "request timed out" : error.message}`;
+      status.textContent = `Napisy: ${error.name === "TimeoutError" ? "przekroczono czas oczekiwania" : error.message}`;
     } finally {
       if (request === listRequest) more.disabled = false;
     }

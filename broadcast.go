@@ -161,9 +161,9 @@ func (a *application) broadcastJSON(w http.ResponseWriter, r *http.Request) {
 	}
 	switch {
 	case a.mailer == nil:
-		response.Email.Reason = "Set SMTP_HOST, SMTP_FROM and the SMTP login to send email."
+		response.Email.Reason = "Aby wysyłać e-maile, ustaw serwer, nadawcę i login SMTP w Ustawienia → Połączenia → E-mail."
 	case a.store == nil:
-		response.Email.Reason = "Email needs the Siloscope database (DATABASE_PATH)."
+		response.Email.Reason = "E-mail wymaga bazy Siloscope (DATABASE_PATH)."
 	default:
 		response.Email.Available = true
 		response.Email.From = a.mailer.from.String()
@@ -174,7 +174,7 @@ func (a *application) broadcastJSON(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			log.Printf("broadcast users: %v", err)
 			response.Email.Available = false
-			response.Email.Reason = "Silo users could not be loaded."
+			response.Email.Reason = "Nie udało się wczytać użytkowników Silo."
 		}
 		for _, item := range users {
 			response.Email.Users = append(response.Email.Users, user{ID: item.ID, Username: item.Username, Email: item.Email})
@@ -195,14 +195,14 @@ func (a *application) broadcastJSON(w http.ResponseWriter, r *http.Request) {
 
 func decodeBroadcastInput(w http.ResponseWriter, r *http.Request, limit int64, target any) bool {
 	if !sameOriginSettingsRequest(r) {
-		writeJSONError(w, http.StatusForbidden, "Same-origin request required")
+		writeJSONError(w, http.StatusForbidden, "Wymagane żądanie z tej samej strony")
 		return false
 	}
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 	decoder.DisallowUnknownFields()
 	var extra any
 	if decoder.Decode(target) != nil || decoder.Decode(&extra) != io.EOF {
-		writeJSONError(w, http.StatusBadRequest, "Invalid request")
+		writeJSONError(w, http.StatusBadRequest, "Nieprawidłowe żądanie")
 		return false
 	}
 	return true
@@ -227,13 +227,13 @@ func (a *application) broadcastScreen(w http.ResponseWriter, r *http.Request) {
 	title, titleOK := cleanText(input.Title, maxBroadcastTitle)
 	message, messageOK := cleanText(input.Message, maxBroadcastMessage)
 	if !titleOK || !messageOK || message == "" {
-		writeJSONError(w, http.StatusBadRequest, "Enter a message of at most 2048 characters and a title of at most 256")
+		writeJSONError(w, http.StatusBadRequest, "Wpisz wiadomość do 2048 znaków i tytuł do 256 znaków")
 		return
 	}
 	sessions, err := a.liveSessions(r.Context())
 	if err != nil {
 		log.Printf("broadcast sessions: %v", err)
-		writeJSONError(w, http.StatusBadGateway, "Silo sessions could not be loaded")
+		writeJSONError(w, http.StatusBadGateway, "Nie udało się wczytać sesji Silo")
 		return
 	}
 	if len(input.SessionIDs) > 0 {
@@ -250,7 +250,7 @@ func (a *application) broadcastScreen(w http.ResponseWriter, r *http.Request) {
 		sessions = selected
 	}
 	if len(sessions) == 0 {
-		writeJSONError(w, http.StatusConflict, "Nobody is watching on Silo right now")
+		writeJSONError(w, http.StatusConflict, "Nikt teraz nie ogląda w Silo")
 		return
 	}
 
@@ -276,7 +276,7 @@ func (a *application) broadcastScreen(w http.ResponseWriter, r *http.Request) {
 		recipient := &recipients[index]
 		switch {
 		case err != nil:
-			recipient.Status, recipient.Error = "failed", "Silo could not be reached"
+			recipient.Status, recipient.Error = "failed", "Nie udało się połączyć z Silo"
 		case status == http.StatusOK || status == http.StatusAccepted:
 			var receipt struct {
 				Delivery string `json:"delivery"`
@@ -284,12 +284,12 @@ func (a *application) broadcastScreen(w http.ResponseWriter, r *http.Request) {
 			_ = json.Unmarshal(body, &receipt)
 			recipient.Status = "sent"
 			if receipt.Delivery == "dispatched" {
-				recipient.Error = "Sent; the player did not confirm it"
+				recipient.Error = "Wysłano; odtwarzacz nie potwierdził"
 			}
 		case status == http.StatusNotFound || status == http.StatusGone:
-			recipient.Status, recipient.Error = "failed", "Playback already ended"
+			recipient.Status, recipient.Error = "failed", "Odtwarzanie już się zakończyło"
 		default:
-			recipient.Status, recipient.Error = "failed", "Silo answered HTTP "+strconv.Itoa(status)
+			recipient.Status, recipient.Error = "failed", "Silo odpowiedziało HTTP "+strconv.Itoa(status)
 		}
 		if id != 0 {
 			if err := a.store.updateRecipient(r.Context(), id, index, recipient.Status, recipient.Error); err != nil {
@@ -309,7 +309,7 @@ func (a *application) broadcastScreen(w http.ResponseWriter, r *http.Request) {
 // the background, one at a time; the database records each outcome.
 func (a *application) broadcastEmail(w http.ResponseWriter, r *http.Request) {
 	if a.mailer == nil || a.store == nil {
-		writeJSONError(w, http.StatusServiceUnavailable, "Email is not configured")
+		writeJSONError(w, http.StatusServiceUnavailable, "E-mail nie jest skonfigurowany")
 		return
 	}
 	var input struct {
@@ -323,13 +323,13 @@ func (a *application) broadcastEmail(w http.ResponseWriter, r *http.Request) {
 	subject, subjectOK := cleanText(input.Subject, maxBroadcastTitle)
 	message, messageOK := cleanText(input.Message, maxEmailMessage)
 	if !subjectOK || !messageOK || subject == "" || message == "" {
-		writeJSONError(w, http.StatusBadRequest, "Enter a subject and a message")
+		writeJSONError(w, http.StatusBadRequest, "Wpisz temat i wiadomość")
 		return
 	}
 	users, err := a.emailUsers(r.Context())
 	if err != nil {
 		log.Printf("broadcast users: %v", err)
-		writeJSONError(w, http.StatusBadGateway, "Silo users could not be loaded")
+		writeJSONError(w, http.StatusBadGateway, "Nie udało się wczytać użytkowników Silo")
 		return
 	}
 	wanted := make(map[string]bool, len(input.UserIDs))
@@ -343,13 +343,13 @@ func (a *application) broadcastEmail(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if len(recipients) == 0 || len(recipients) > maxEmailRecipients {
-		writeJSONError(w, http.StatusBadRequest, "Choose at least one user with an email address")
+		writeJSONError(w, http.StatusBadRequest, "Wybierz co najmniej jednego użytkownika z adresem e-mail")
 		return
 	}
 	a.broadcast.mu.Lock()
 	if a.broadcast.emailing {
 		a.broadcast.mu.Unlock()
-		writeJSONError(w, http.StatusConflict, "Another email broadcast is still sending")
+		writeJSONError(w, http.StatusConflict, "Inna wysyłka e-maili jeszcze trwa")
 		return
 	}
 	a.broadcast.emailing = true
@@ -361,7 +361,7 @@ func (a *application) broadcastEmail(w http.ResponseWriter, r *http.Request) {
 		a.broadcast.emailing = false
 		a.broadcast.mu.Unlock()
 		log.Printf("broadcast record: %v", err)
-		writeJSONError(w, http.StatusInternalServerError, "The broadcast could not be saved")
+		writeJSONError(w, http.StatusInternalServerError, "Nie udało się zapisać wysyłki")
 		return
 	}
 	go a.sendEmails(id, subject, message, recipients)
@@ -398,22 +398,22 @@ func (a *application) sendEmails(id int64, subject, message string, recipients [
 
 func (a *application) broadcastStatus(w http.ResponseWriter, r *http.Request) {
 	if a.store == nil {
-		writeJSONError(w, http.StatusNotFound, "Broadcast history is disabled")
+		writeJSONError(w, http.StatusNotFound, "Historia wysyłek jest wyłączona")
 		return
 	}
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id < 1 {
-		writeJSONError(w, http.StatusNotFound, "Broadcast not found")
+		writeJSONError(w, http.StatusNotFound, "Nie znaleziono wysyłki")
 		return
 	}
 	record, err := a.store.getBroadcast(r.Context(), id)
 	if err != nil {
 		log.Printf("broadcast history: %v", err)
-		writeJSONError(w, http.StatusInternalServerError, "Broadcast could not be read")
+		writeJSONError(w, http.StatusInternalServerError, "Nie udało się odczytać wysyłki")
 		return
 	}
 	if record == nil {
-		writeJSONError(w, http.StatusNotFound, "Broadcast not found")
+		writeJSONError(w, http.StatusNotFound, "Nie znaleziono wysyłki")
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")

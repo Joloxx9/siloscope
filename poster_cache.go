@@ -186,7 +186,7 @@ func (a *application) siloPoster(writer http.ResponseWriter, request *http.Reque
 func (a *application) siloSessionsJSON(writer http.ResponseWriter, request *http.Request) {
 	body, contentType, err := a.fetch(request.Context(), "sessions", "/api/v2/admin/sessions", a.config.cacheTTL)
 	if err != nil {
-		writeJSONError(writer, http.StatusBadGateway, "Silo is unavailable")
+		writeJSONError(writer, http.StatusBadGateway, "Silo jest niedostępne")
 		return
 	}
 	if a.posters != nil {

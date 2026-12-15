@@ -266,7 +266,7 @@ func signInName(name string) string {
 	return strings.ToLower(strings.TrimSpace(name))
 }
 
-const tooManyAttempts = "Too many sign-in attempts. Wait a few minutes and try again."
+const tooManyAttempts = "Zbyt wiele prób logowania. Odczekaj kilka minut i spróbuj ponownie."
 
 // attemptLimiter allows max attempts per key in a sliding window.
 type attemptLimiter struct {
@@ -408,20 +408,20 @@ func (auth *authService) finish(writer http.ResponseWriter, request *http.Reques
 	case response.StatusCode == http.StatusOK:
 		var result siloLoginResult
 		if json.Unmarshal(raw, &result) != nil || result.User.ID == "" {
-			writeJSONError(writer, http.StatusBadGateway, "Silo returned an unexpected sign-in response")
+			writeJSONError(writer, http.StatusBadGateway, "Silo zwróciło nieoczekiwaną odpowiedź logowania")
 			return
 		}
 		auth.signOutOfSilo(result.AccessToken)
 		if result.User.Role != "admin" {
-			writeJSONError(writer, http.StatusForbidden, "Only Silo administrators can sign in to Siloscope.")
+			writeJSONError(writer, http.StatusForbidden, "Do Siloscope mogą się logować tylko administratorzy Silo.")
 			return
 		}
 		if result.User.PasswordChangeRequired {
-			writeJSONError(writer, http.StatusForbidden, "Silo needs you to change this account's password. Sign in to Silo, change it, then try again.")
+			writeJSONError(writer, http.StatusForbidden, "Silo wymaga zmiany hasła tego konta. Zaloguj się do Silo, zmień je i spróbuj ponownie.")
 			return
 		}
 		if err := auth.start(writer, request, result.User.ID, result.User.Username); err != nil {
-			writeJSONError(writer, http.StatusInternalServerError, "The session could not be created")
+			writeJSONError(writer, http.StatusInternalServerError, "Nie udało się utworzyć sesji")
 			return
 		}
 		writeAuthJSON(writer, http.StatusOK, map[string]any{"signed_in": true, "username": result.User.Username})
@@ -436,17 +436,17 @@ func (auth *authService) finish(writer http.ResponseWriter, request *http.Reques
 	case response.StatusCode == http.StatusTooManyRequests:
 		writeJSONError(writer, http.StatusTooManyRequests, tooManyAttempts)
 	case problemID(raw) == "second_factor_invalid":
-		writeJSONError(writer, http.StatusUnauthorized, "That code didn't work. Check it and try again.")
+		writeJSONError(writer, http.StatusUnauthorized, "Ten kod nie zadziałał. Sprawdź go i spróbuj ponownie.")
 	case problemID(raw) == "invalid_token":
-		writeJSONError(writer, http.StatusUnauthorized, "The sign-in timed out. Start again.")
+		writeJSONError(writer, http.StatusUnauthorized, "Logowanie wygasło. Zacznij od nowa.")
 	case problemID(raw) == "local_login_disabled":
-		writeJSONError(writer, http.StatusForbidden, "Password sign-in is turned off on this Silo server.")
+		writeJSONError(writer, http.StatusForbidden, "Logowanie hasłem jest wyłączone na tym serwerze Silo.")
 	case response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusUnprocessableEntity:
-		writeJSONError(writer, http.StatusUnauthorized, "Wrong username or password.")
+		writeJSONError(writer, http.StatusUnauthorized, "Błędna nazwa użytkownika lub hasło.")
 	case response.StatusCode == http.StatusForbidden:
-		writeJSONError(writer, http.StatusForbidden, "This account can't sign in.")
+		writeJSONError(writer, http.StatusForbidden, "To konto nie może się zalogować.")
 	default:
-		writeJSONError(writer, http.StatusBadGateway, "Silo is unavailable. Try again shortly.")
+		writeJSONError(writer, http.StatusBadGateway, "Silo jest niedostępne. Spróbuj za chwilę.")
 	}
 }
 
@@ -461,7 +461,7 @@ func (auth *authService) loginJSON(writer http.ResponseWriter, request *http.Req
 		Password string `json:"password"`
 	}
 	if json.NewDecoder(http.MaxBytesReader(writer, request.Body, 4096)).Decode(&input) != nil || strings.TrimSpace(input.Username) == "" || input.Password == "" {
-		writeJSONError(writer, http.StatusBadRequest, "Enter your username and password.")
+		writeJSONError(writer, http.StatusBadRequest, "Wpisz nazwę użytkownika i hasło.")
 		return
 	}
 	// The name's budget is spent before Silo sees the password, so a locked
@@ -473,7 +473,7 @@ func (auth *authService) loginJSON(writer http.ResponseWriter, request *http.Req
 	}
 	response, raw, err := auth.siloAuth(request.Context(), "/api/v2/auth/login", map[string]string{"username": strings.TrimSpace(input.Username), "password": input.Password}, client)
 	if err != nil {
-		writeJSONError(writer, http.StatusBadGateway, "Silo is unavailable. Try again shortly.")
+		writeJSONError(writer, http.StatusBadGateway, "Silo jest niedostępne. Spróbuj za chwilę.")
 		return
 	}
 	auth.finish(writer, request, response, raw, nameKey)
@@ -492,7 +492,7 @@ func (auth *authService) secondFactorJSON(writer http.ResponseWriter, request *h
 		RecoveryCode string `json:"recovery_code"`
 	}
 	if json.NewDecoder(http.MaxBytesReader(writer, request.Body, 4096)).Decode(&input) != nil || input.Challenge == "" || (input.Code == "") == (input.RecoveryCode == "") {
-		writeJSONError(writer, http.StatusBadRequest, "Enter a code.")
+		writeJSONError(writer, http.StatusBadRequest, "Wpisz kod.")
 		return
 	}
 	body := map[string]string{"challenge_id": input.Challenge}
@@ -503,7 +503,7 @@ func (auth *authService) secondFactorJSON(writer http.ResponseWriter, request *h
 	}
 	response, raw, err := auth.siloAuth(request.Context(), "/api/v2/auth/login/second-factor", body, client)
 	if err != nil {
-		writeJSONError(writer, http.StatusBadGateway, "Silo is unavailable. Try again shortly.")
+		writeJSONError(writer, http.StatusBadGateway, "Silo jest niedostępne. Spróbuj za chwilę.")
 		return
 	}
 	auth.finish(writer, request, response, raw, "")
@@ -553,7 +553,7 @@ func (auth *authService) require(next http.Handler) http.Handler {
 		// The Silo launch arrives from Silo's origin by design; its signed
 		// token is the protection there instead.
 		if request.Method != http.MethodGet && request.Method != http.MethodHead && request.URL.Path != launchPath && !auth.sameOrigin(request) {
-			writeJSONError(writer, http.StatusForbidden, "Cross-site request refused")
+			writeJSONError(writer, http.StatusForbidden, "Odrzucono żądanie z innej strony")
 			return
 		}
 		if !auth.enabled || publicPath(request.URL.Path) || auth.session(request) != nil {
@@ -561,7 +561,7 @@ func (auth *authService) require(next http.Handler) http.Handler {
 			return
 		}
 		if strings.HasPrefix(request.URL.Path, "/api/") {
-			writeJSONError(writer, http.StatusUnauthorized, "Sign in required")
+			writeJSONError(writer, http.StatusUnauthorized, "Wymagane zalogowanie")
 			return
 		}
 		target := "/login"

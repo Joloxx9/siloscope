@@ -8,7 +8,7 @@ self.addEventListener("push", event => {
   try { payload = event.data?.json() || {}; } catch {}
   const destination = payload.url === "/?view=playing" ? payload.url : "/?view=system";
   event.waitUntil(self.registration.showNotification(payload.title || "Siloscope", {
-    body: payload.body || "A new Siloscope alert is available.",
+    body: payload.body || "Nowy alert Siloscope.",
     icon: "/icon-192.png?v=icon16-20260908-r1",
     tag: payload.tag || "siloscope",
     data: { url: destination },

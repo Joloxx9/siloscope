@@ -121,7 +121,7 @@ func (app *application) activityJSON(writer http.ResponseWriter, request *http.R
 		WHERE COALESCE(p.ended_at, p.updated_at) < ?
 		ORDER BY COALESCE(p.ended_at, p.updated_at) DESC LIMIT ?`, before, limit)
 	if err != nil {
-		writeJSONError(writer, http.StatusInternalServerError, "History could not be read")
+		writeJSONError(writer, http.StatusInternalServerError, "Nie udało się odczytać historii")
 		return
 	}
 	defer rows.Close()
@@ -137,7 +137,7 @@ func (app *application) activityJSON(writer http.ResponseWriter, request *http.R
 			&entry.User, &personID, &entry.Person, &entry.Profile, &method, &entry.Status, &entry.State, &entry.Origin, &entry.EndReason,
 			&started, &ended, &updated, &played, &paused, &percent, &watched,
 			&entry.Client, &entry.Platform, &entry.IP, &entry.Location, &entry.Quality, &mediaType); err != nil {
-			writeJSONError(writer, http.StatusInternalServerError, "History could not be read")
+			writeJSONError(writer, http.StatusInternalServerError, "Nie udało się odczytać historii")
 			return
 		}
 		entry.ID = strconv.FormatInt(id, 10)

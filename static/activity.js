@@ -9,7 +9,7 @@ const PlaybackActivity = (() => {
   const list = document.getElementById("activity-list");
   const more = document.getElementById("activity-more");
   const status = document.getElementById("activity-status");
-  const clock = value => new Date(value).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  const clock = value => new Date(value).toLocaleString("pl-PL", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
   function element(tag, className, text) {
     const node = document.createElement(tag);
     node.className = className;
@@ -61,27 +61,27 @@ const PlaybackActivity = (() => {
       const subtitle = [episode, entry.episode_name].filter(Boolean).join(" — ");
       if (subtitle) copy.append(element("span", "activity-subtitle", subtitle));
       // The server sorts by this same time: when the play ended, or was last seen.
-      const label = entry.status === "active" ? "Active" : TimeAgo.format(Date.parse(entry.ended_at || entry.last_seen));
+      const label = entry.status === "active" ? "Aktywne" : TimeAgo.format(Date.parse(entry.ended_at || entry.last_seen));
       copy.append(element("span", "activity-user", [entry.user, label].filter(Boolean).join(" — ")));
       heading.append(poster, copy);
       const span = value => {
         const total = Math.floor(Math.max(0, value) / 60);
         return total >= 60 ? `${Math.floor(total / 60)}h ${total % 60}m` : `${total}m`;
       };
-      const watchedText = entry.played_seconds != null ? `${duration} watched` : `${duration} observed`;
+      const watchedText = entry.played_seconds != null ? `obejrzano ${duration}` : `zaobserwowano ${duration}`;
       const progress = entry.percent_complete != null ? `${Math.round(entry.percent_complete)}%${entry.watched ? " ✓" : ""}` : "";
-      const pausedText = entry.paused_seconds >= 60 ? `paused ${span(entry.paused_seconds)}` : "";
+      const pausedText = entry.paused_seconds >= 60 ? `pauza ${span(entry.paused_seconds)}` : "";
       const detail = [entry.user, entry.method, watchedText, pausedText, progress].filter(Boolean).join(" · ");
       const client = [entry.client, entry.platform, entry.quality, entry.location ? entry.location.toUpperCase() : "", entry.ip_address].filter(Boolean).join(" · ");
-      const start = `Started ${clock(entry.started_at)}`;
-      const end = entry.ended_at ? ` · Ended ${clock(entry.ended_at)}` : "";
+      const start = `Start ${clock(entry.started_at)}`;
+      const end = entry.ended_at ? ` · koniec ${clock(entry.ended_at)}` : "";
       const reason = entry.end_reason && entry.end_reason !== "stopped" ? ` (${entry.end_reason})` : "";
       details.append(heading, element("div", "activity-detail", detail));
       if (client) details.append(element("div", "activity-detail", client));
-      if (entry.person && entry.person !== entry.user) details.append(element("div", "activity-detail", `Person: ${entry.person}`));
+      if (entry.person && entry.person !== entry.user) details.append(element("div", "activity-detail", `Osoba: ${entry.person}`));
       details.append(element("div", "activity-times", start + end + reason));
       if (entry.title_key && typeof MonitorStats !== "undefined") {
-        const open = element("button", "stats-text-button activity-title-stats", "Title stats");
+        const open = element("button", "stats-text-button activity-title-stats", "Statystyki tytułu");
         open.type = "button";
         open.addEventListener("click", () => {
           document.getElementById("stats-tab")?.click();
@@ -93,7 +93,7 @@ const PlaybackActivity = (() => {
       list.append(row);
     }
     more.hidden = filtered.length <= limit;
-    status.textContent = stale ? "Activity history unavailable. Last results may be stale." : filtered.length ? "" : "No recent activity";
+    status.textContent = stale ? "Historia aktywności niedostępna. Ostatnie wyniki mogą być nieaktualne." : filtered.length ? "" : "Brak ostatniej aktywności";
   }
   more.addEventListener("click", () => { limit += 20; render(); });
   document.getElementById("playback-history").addEventListener("click", event => {
@@ -118,7 +118,7 @@ const PlaybackActivity = (() => {
       render();
     } catch {
       stale = true;
-      status.textContent = "Activity history unavailable. Last results may be stale.";
+      status.textContent = "Historia aktywności niedostępna. Ostatnie wyniki mogą być nieaktualne.";
     } finally { pending = false; }
   }
   return { refresh };

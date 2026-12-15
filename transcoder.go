@@ -16,7 +16,7 @@ func (app *application) terminatePlayback(writer http.ResponseWriter, request *h
 	writer.Header().Set("Cache-Control", "no-store")
 	writer.Header().Set("Content-Type", "application/json")
 	if !sameOriginSettingsRequest(request) {
-		writeJSONError(writer, http.StatusForbidden, "Same-origin request required")
+		writeJSONError(writer, http.StatusForbidden, "Wymagane żądanie z tej samej strony")
 		return
 	}
 	var input struct {
@@ -27,7 +27,7 @@ func (app *application) terminatePlayback(writer http.ResponseWriter, request *h
 	decoder.DisallowUnknownFields()
 	var extra any
 	if decoder.Decode(&input) != nil || decoder.Decode(&extra) != io.EOF || input.Source != "silo" || len(input.ID) == 0 || len(input.ID) > 200 || strings.Trim(input.ID, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_") != "" {
-		writeJSONError(writer, http.StatusBadRequest, "Invalid playback session")
+		writeJSONError(writer, http.StatusBadRequest, "Nieprawidłowa sesja odtwarzania")
 		return
 	}
 	body, status, err := app.transcoderRequest(request, http.MethodPost, "/api/v2/admin/sessions/"+input.ID+"/terminate", []byte(`{"reason":"Stopped by administrator"}`))
@@ -42,15 +42,15 @@ func (app *application) terminatePlayback(writer http.ResponseWriter, request *h
 		}
 	}
 	if status == http.StatusNotFound {
-		writeJSONError(writer, http.StatusNotFound, "Session no longer available or termination unsupported")
+		writeJSONError(writer, http.StatusNotFound, "Sesja już nie istnieje albo zatrzymanie nie jest obsługiwane")
 		return
 	}
 	if status == http.StatusForbidden || status == http.StatusUnauthorized {
-		writeJSONError(writer, http.StatusForbidden, "Server does not permit stopping this session")
+		writeJSONError(writer, http.StatusForbidden, "Serwer nie pozwala zatrzymać tej sesji")
 		return
 	}
 	if err != nil || status < 200 || status >= 300 {
-		writeJSONError(writer, http.StatusBadGateway, "Stop could not be confirmed. Check playback before retrying.")
+		writeJSONError(writer, http.StatusBadGateway, "Nie udało się potwierdzić zatrzymania. Sprawdź odtwarzanie przed ponowną próbą.")
 		return
 	}
 	app.cache.mu.Lock()
@@ -65,7 +65,7 @@ func (app *application) restartStatus(writer http.ResponseWriter, request *http.
 	writer.Header().Set("Content-Type", "application/json")
 	body, status, err := app.transcoderRequest(request, http.MethodGet, "/api/v2/admin/server/status", nil)
 	if err != nil || status != http.StatusOK {
-		writeJSONError(writer, http.StatusBadGateway, "Silo restart status is unavailable")
+		writeJSONError(writer, http.StatusBadGateway, "Stan restartu Silo jest niedostępny")
 		return
 	}
 	var result struct {
@@ -74,7 +74,7 @@ func (app *application) restartStatus(writer http.ResponseWriter, request *http.
 		RestartRequested bool   `json:"restart_requested"`
 	}
 	if json.Unmarshal(body, &result) != nil || result.RestartRequired == nil || result.StartedAt == "" {
-		writeJSONError(writer, http.StatusBadGateway, "Invalid Silo restart status")
+		writeJSONError(writer, http.StatusBadGateway, "Nieprawidłowy stan restartu Silo")
 		return
 	}
 	_ = json.NewEncoder(writer).Encode(result)
@@ -90,19 +90,19 @@ func (app *application) restartServer(writer http.ResponseWriter, request *http.
 	writer.Header().Set("Cache-Control", "no-store")
 	writer.Header().Set("Content-Type", "application/json")
 	if !sameOriginSettingsRequest(request) {
-		writeJSONError(writer, http.StatusForbidden, "Same-origin settings request required")
+		writeJSONError(writer, http.StatusForbidden, "Wymagane żądanie ustawień z tej samej strony")
 		return
 	}
 	body, status, err := app.transcoderRequest(request, http.MethodPost, "/api/v2/admin/server/restart", []byte(`{}`))
 	if status == http.StatusServiceUnavailable || status == http.StatusForbidden {
-		writeJSONError(writer, status, "Silo restart is unavailable or not permitted")
+		writeJSONError(writer, status, "Restart Silo jest niedostępny lub niedozwolony")
 		return
 	}
 	var result struct {
 		Status string `json:"status"`
 	}
 	if err != nil || status != http.StatusAccepted || json.Unmarshal(body, &result) != nil || (result.Status != "restart_requested" && result.Status != "already_requested") {
-		writeJSONError(writer, http.StatusBadGateway, "Restart request could not be confirmed. Check server status before retrying.")
+		writeJSONError(writer, http.StatusBadGateway, "Nie udało się potwierdzić żądania restartu. Sprawdź stan serwera przed ponowną próbą.")
 		return
 	}
 	writer.WriteHeader(http.StatusAccepted)
@@ -201,7 +201,7 @@ func (app *application) transcoderSettings(writer http.ResponseWriter, request *
 	}
 	if request.Method == http.MethodPut {
 		if !sameOriginSettingsRequest(request) {
-			writeJSONError(writer, http.StatusForbidden, "Same-origin settings request required")
+			writeJSONError(writer, http.StatusForbidden, "Wymagane żądanie ustawień z tej samej strony")
 			return
 		}
 		var update struct {
@@ -210,38 +210,38 @@ func (app *application) transcoderSettings(writer http.ResponseWriter, request *
 		decoder := json.NewDecoder(http.MaxBytesReader(writer, request.Body, 65536))
 		decoder.DisallowUnknownFields()
 		if err := decoder.Decode(&update); err != nil {
-			writeJSONError(writer, http.StatusBadRequest, "Invalid settings request")
+			writeJSONError(writer, http.StatusBadRequest, "Nieprawidłowe żądanie ustawień")
 			return
 		}
 		var extra any
 		if decoder.Decode(&extra) != io.EOF || len(update.Values) == 0 || len(update.Values) > len(allowed) {
-			writeJSONError(writer, http.StatusBadRequest, "Invalid settings request")
+			writeJSONError(writer, http.StatusBadRequest, "Nieprawidłowe żądanie ustawień")
 			return
 		}
 		for key, value := range update.Values {
 			field, exists := allowed[key]
 			if !exists || !validTranscoderValue(field, value) {
-				writeJSONError(writer, http.StatusBadRequest, "Unsupported setting or invalid value")
+				writeJSONError(writer, http.StatusBadRequest, "Nieobsługiwane ustawienie lub nieprawidłowa wartość")
 				return
 			}
 		}
 		etag := request.Header.Get("If-Match")
 		if len(etag) < 2 || len(etag) > 1024 || etag[0] != '"' || etag[len(etag)-1] != '"' || strings.ContainsAny(etag[1:len(etag)-1], "\"\r\n") {
-			writeJSONError(writer, http.StatusPreconditionRequired, "Reload settings before saving; a current settings version is required.")
+			writeJSONError(writer, http.StatusPreconditionRequired, "Przeładuj ustawienia przed zapisem; wymagana jest aktualna wersja ustawień.")
 			return
 		}
 		payload, _ := json.Marshal(update)
 		body, status, headers, err := app.transcoderResponse(request, http.MethodPut, "/api/v2/admin/settings", payload)
 		if status == http.StatusPreconditionFailed || status == http.StatusPreconditionRequired {
-			writeJSONError(writer, status, "Silo settings changed. Reload settings before saving again.")
+			writeJSONError(writer, status, "Ustawienia Silo się zmieniły. Przeładuj ustawienia przed ponownym zapisem.")
 			return
 		}
 		if status == http.StatusBadRequest || status == http.StatusConflict || status == http.StatusUnprocessableEntity {
-			writeJSONError(writer, http.StatusBadRequest, "Silo rejected these settings. Check values and routing compatibility.")
+			writeJSONError(writer, http.StatusBadRequest, "Silo odrzuciło te ustawienia. Sprawdź wartości i zgodność routingu.")
 			return
 		}
 		if err != nil || status != http.StatusOK || headers.Get("ETag") == "" {
-			writeJSONError(writer, http.StatusBadGateway, "Settings save could not be confirmed. Reload before retrying.")
+			writeJSONError(writer, http.StatusBadGateway, "Nie udało się potwierdzić zapisu ustawień. Przeładuj przed ponowną próbą.")
 			return
 		}
 		var result struct {
@@ -250,7 +250,7 @@ func (app *application) transcoderSettings(writer http.ResponseWriter, request *
 			RestartKeys     []string          `json:"restart_required_keys"`
 		}
 		if json.Unmarshal(body, &result) != nil || result.Values == nil {
-			writeJSONError(writer, http.StatusBadGateway, "Settings save could not be confirmed. Reload before retrying.")
+			writeJSONError(writer, http.StatusBadGateway, "Nie udało się potwierdzić zapisu ustawień. Przeładuj przed ponowną próbą.")
 			return
 		}
 		for key := range result.Values {
@@ -271,12 +271,12 @@ func (app *application) transcoderSettings(writer http.ResponseWriter, request *
 	}
 	body, status, headers, err := app.transcoderResponse(request, http.MethodGet, "/api/v2/admin/settings/effective", nil)
 	if err != nil || status != http.StatusOK || headers.Get("ETag") == "" {
-		writeJSONError(writer, http.StatusBadGateway, "Silo transcoder settings are unavailable")
+		writeJSONError(writer, http.StatusBadGateway, "Ustawienia transkodera Silo są niedostępne")
 		return
 	}
 	var values map[string]string
 	if json.Unmarshal(body, &values) != nil || values == nil {
-		writeJSONError(writer, http.StatusBadGateway, "Invalid Silo settings response")
+		writeJSONError(writer, http.StatusBadGateway, "Nieprawidłowa odpowiedź ustawień Silo")
 		return
 	}
 	for key := range values {
@@ -286,7 +286,7 @@ func (app *application) transcoderSettings(writer http.ResponseWriter, request *
 	}
 	body, status, err = app.transcoderRequest(request, http.MethodGet, "/api/v2/admin/settings/restart-keys", nil)
 	if err != nil || status != http.StatusOK {
-		writeJSONError(writer, http.StatusBadGateway, "Silo restart requirements are unavailable")
+		writeJSONError(writer, http.StatusBadGateway, "Wymagania restartu Silo są niedostępne")
 		return
 	}
 	var registry struct {
@@ -294,7 +294,7 @@ func (app *application) transcoderSettings(writer http.ResponseWriter, request *
 		Prefixes []string `json:"prefixes"`
 	}
 	if json.Unmarshal(body, &registry) != nil {
-		writeJSONError(writer, http.StatusBadGateway, "Invalid Silo restart requirements")
+		writeJSONError(writer, http.StatusBadGateway, "Nieprawidłowe wymagania restartu Silo")
 		return
 	}
 	restartKeys := make([]string, 0)

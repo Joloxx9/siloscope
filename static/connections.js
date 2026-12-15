@@ -18,12 +18,12 @@ window.ConnectionSettings = (() => {
     const response = await fetch(path, { cache: "no-store", signal: AbortSignal.timeout(30_000), ...options });
     let payload = {};
     try { payload = await response.json(); } catch {}
-    if (!response.ok) throw new Error(payload.error || `Request failed (${response.status})`);
+    if (!response.ok) throw new Error(payload.error || `Żądanie nie powiodło się (${response.status})`);
     return payload;
   }
 
   async function waitForRestart(status) {
-    status.textContent = "Saved. Restarting Siloscope…";
+    status.textContent = "Zapisano. Restartowanie Siloscope…";
     await new Promise(resolve => setTimeout(resolve, 1500));
     for (let attempt = 0; attempt < 60; attempt += 1) {
       try {
@@ -35,7 +35,7 @@ window.ConnectionSettings = (() => {
       } catch {}
       await new Promise(resolve => setTimeout(resolve, 1000));
     }
-    status.textContent = "Siloscope did not come back. Check the container log.";
+    status.textContent = "Siloscope się nie podniósł. Sprawdź log kontenera.";
   }
 
   function fieldInput(field, value, onChange) {
@@ -59,7 +59,7 @@ window.ConnectionSettings = (() => {
       else if (field.kind !== "secret") input.value = value.value || "";
       if (field.kind === "secret") {
         input.autocomplete = "new-password";
-        input.placeholder = value.set ? "Saved. Type to replace." : "";
+        input.placeholder = value.set ? "Zapisane. Wpisz, aby zastąpić." : "";
       } else if (field.placeholder) input.placeholder = field.placeholder;
       if (field.kind !== "bool") {
         input.spellcheck = false;
@@ -74,19 +74,19 @@ window.ConnectionSettings = (() => {
     row.append(label, input);
     let cleared = false;
     if (field.kind === "secret" && value.set && !value.from_env) {
-      const clear = make("button", "connection-clear", "Remove");
+      const clear = make("button", "connection-clear", "Usuń");
       clear.type = "button";
       clear.addEventListener("click", () => {
         cleared = !cleared;
         input.value = "";
-        input.placeholder = cleared ? "Will be removed when saved" : "Saved. Type to replace.";
-        clear.textContent = cleared ? "Keep" : "Remove";
+        input.placeholder = cleared ? "Zostanie usunięte przy zapisie" : "Zapisane. Wpisz, aby zastąpić.";
+        clear.textContent = cleared ? "Zachowaj" : "Usuń";
         onChange();
       });
       row.append(clear);
     }
     const notes = [];
-    if (value.from_env) notes.push("Set in the container environment. Remove it there to edit here.");
+    if (value.from_env) notes.push("Ustawione w zmiennych kontenera. Usuń je tam, aby edytować tutaj.");
     if (field.help) notes.push(field.help);
     if (notes.length) row.append(make("p", "connection-help", notes.join(" ")));
     // What this field contributes to a save; null keeps a stored secret.
@@ -104,7 +104,7 @@ window.ConnectionSettings = (() => {
   async function render(container, status, { setup = false } = {}) {
     const current = ++generation;
     container.replaceChildren();
-    status.textContent = "Loading connections…";
+    status.textContent = "Ładowanie połączeń…";
     let data;
     try {
       data = await request(setup ? "/api/setup" : "/api/connections");
@@ -119,18 +119,18 @@ window.ConnectionSettings = (() => {
     const readers = new Map();
     const groups = new Map();
     let dirty = setup;
-    const save = make("button", setup ? "auth-submit" : "restart-now", setup ? "Save and start Siloscope" : "Save and restart Siloscope");
+    const save = make("button", setup ? "auth-submit" : "restart-now", setup ? "Zapisz i uruchom Siloscope" : "Zapisz i zrestartuj Siloscope");
     save.type = "submit";
     save.disabled = !dirty;
     const changed = () => {
       dirty = true;
       save.disabled = saving;
     };
-    if (setup && data.problem) form.append(make("p", "connection-problem", `Not configured yet: ${data.problem}.`));
+    if (setup && data.problem) form.append(make("p", "connection-problem", `Jeszcze nieskonfigurowane: ${data.problem}.`));
     let code;
     if (setup) {
       const row = make("div", "connection-field");
-      const label = make("label", "connection-label", "Setup code");
+      const label = make("label", "connection-label", "Kod konfiguracji");
       label.htmlFor = "connection-setup-code";
       code = make("input");
       code.id = "connection-setup-code";
@@ -138,7 +138,7 @@ window.ConnectionSettings = (() => {
       code.autocapitalize = "characters";
       code.spellcheck = false;
       code.placeholder = "ABCD-EFGH";
-      row.append(label, code, make("p", "connection-help", "Shown in the Siloscope container log. It keeps others on your network from setting up this Siloscope."));
+      row.append(label, code, make("p", "connection-help", "Widoczny w logu kontenera Siloscope. Chroni przed skonfigurowaniem tego Siloscope przez inne osoby w twojej sieci."));
       form.append(row);
     }
     for (const field of data.fields) {
@@ -159,13 +159,13 @@ window.ConnectionSettings = (() => {
     const actions = make("div", "connection-actions");
     actions.append(save);
     if (!setup && environmentKeys.length) {
-      const adopt = make("button", "settings-command", "Copy environment values into Siloscope");
+      const adopt = make("button", "settings-command", "Skopiuj wartości zmiennych do Siloscope");
       adopt.type = "button";
       adopt.addEventListener("click", async () => {
         adopt.disabled = true;
         try {
           const result = await request("/api/connections/adopt", { method: "POST" });
-          status.textContent = `Copied ${result.copied} values. Remove those variables from the container and recreate it to edit them here.`;
+          status.textContent = `Skopiowano wartości: ${result.copied}. Usuń te zmienne z kontenera i odtwórz go, aby edytować je tutaj.`;
         } catch (error) {
           status.textContent = error.message;
         } finally {
@@ -185,7 +185,7 @@ window.ConnectionSettings = (() => {
       }
       saving = true;
       save.disabled = true;
-      status.textContent = setup ? "Checking Silo…" : "Checking settings…";
+      status.textContent = setup ? "Sprawdzanie Silo…" : "Sprawdzanie ustawień…";
       try {
         await request(setup ? "/api/setup" : "/api/connections", {
           method: setup ? "POST" : "PUT",

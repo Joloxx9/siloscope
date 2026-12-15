@@ -69,7 +69,7 @@ func (a *application) subtitlesJSON(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		if len(value) > 8192 || (key != "cursor" && len(value) > 200) {
-			writeJSONError(w, http.StatusBadRequest, "Invalid subtitle filter")
+			writeJSONError(w, http.StatusBadRequest, "Nieprawidłowy filtr napisów")
 			return
 		}
 		query.Set(key, value)
@@ -78,14 +78,14 @@ func (a *application) subtitlesJSON(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case err != nil:
 		log.Printf("upstream subtitles: %v", err)
-		writeJSONError(w, http.StatusBadGateway, "Silo is unavailable")
+		writeJSONError(w, http.StatusBadGateway, "Silo jest niedostępne")
 	case status == http.StatusServiceUnavailable:
-		writeJSONError(w, http.StatusServiceUnavailable, "Subtitle administration is not available on this Silo server")
+		writeJSONError(w, http.StatusServiceUnavailable, "Zarządzanie napisami nie jest dostępne na tym serwerze Silo")
 	case status == http.StatusUnprocessableEntity || status == http.StatusBadRequest:
-		writeJSONError(w, http.StatusBadRequest, "Silo rejected the filter or page")
+		writeJSONError(w, http.StatusBadRequest, "Silo odrzuciło filtr lub stronę")
 	case status != http.StatusOK || !json.Valid(body):
 		log.Printf("upstream subtitles: Silo returned %d", status)
-		writeJSONError(w, http.StatusBadGateway, "Silo could not list subtitles")
+		writeJSONError(w, http.StatusBadGateway, "Silo nie wyświetliło listy napisów")
 	default:
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Type", "application/json")
@@ -100,7 +100,7 @@ func (a *application) subtitleAIJSON(w http.ResponseWriter, r *http.Request) {
 	body, _, err := a.fetch(r.Context(), "jobs-subtitle-ai", jobsSubtitleAIPath, a.config.cacheTTL)
 	if err != nil {
 		log.Printf("upstream jobs-subtitle-ai: %v", err)
-		writeJSONError(w, http.StatusServiceUnavailable, "AI subtitles are not available on this Silo server")
+		writeJSONError(w, http.StatusServiceUnavailable, "Napisy AI nie są dostępne na tym serwerze Silo")
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
@@ -118,12 +118,12 @@ func subtitleID(r *http.Request) (string, bool) {
 // revision's ETag, so it is read first and sent back as If-Match.
 func (a *application) deleteSubtitle(w http.ResponseWriter, r *http.Request) {
 	if !sameOriginSettingsRequest(r) {
-		writeJSONError(w, http.StatusForbidden, "Same-origin request required")
+		writeJSONError(w, http.StatusForbidden, "Wymagane żądanie z tej samej strony")
 		return
 	}
 	id, ok := subtitleID(r)
 	if !ok {
-		writeJSONError(w, http.StatusBadRequest, "Invalid subtitle")
+		writeJSONError(w, http.StatusBadRequest, "Nieprawidłowe napisy")
 		return
 	}
 	endpoint := subtitlesListPath + "/" + id
@@ -134,15 +134,15 @@ func (a *application) deleteSubtitle(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case err != nil:
 		log.Printf("delete subtitle %s: %v", id, err)
-		writeJSONError(w, http.StatusBadGateway, "Silo is unavailable; reload to check whether the subtitle was deleted")
+		writeJSONError(w, http.StatusBadGateway, "Silo jest niedostępne; przeładuj, aby sprawdzić, czy napisy zostały usunięte")
 	case status == http.StatusNoContent || status == http.StatusNotFound:
 		w.Header().Set("Cache-Control", "no-store")
 		w.WriteHeader(http.StatusNoContent)
 	case status == http.StatusPreconditionFailed:
-		writeJSONError(w, http.StatusConflict, "The subtitle changed while deleting; try again")
+		writeJSONError(w, http.StatusConflict, "Napisy zmieniły się w trakcie usuwania; spróbuj ponownie")
 	default:
 		log.Printf("delete subtitle %s: Silo returned %d", id, status)
-		writeJSONError(w, http.StatusBadGateway, "Silo could not delete the subtitle")
+		writeJSONError(w, http.StatusBadGateway, "Silo nie usunęło napisów")
 	}
 }
 
@@ -150,20 +150,20 @@ func (a *application) deleteSubtitle(w http.ResponseWriter, r *http.Request) {
 func (a *application) downloadSubtitle(w http.ResponseWriter, r *http.Request) {
 	id, ok := subtitleID(r)
 	if !ok {
-		writeJSONError(w, http.StatusBadRequest, "Invalid subtitle")
+		writeJSONError(w, http.StatusBadRequest, "Nieprawidłowe napisy")
 		return
 	}
 	status, header, body, err := a.subtitleRequest(r.Context(), http.MethodGet, subtitlesListPath+"/"+id+"/download", http.Header{"Accept": {"*/*"}}, maxSubtitleDownload)
 	switch {
 	case err != nil:
 		log.Printf("download subtitle %s: %v", id, err)
-		writeJSONError(w, http.StatusBadGateway, "Silo is unavailable")
+		writeJSONError(w, http.StatusBadGateway, "Silo jest niedostępne")
 		return
 	case status == http.StatusNotFound:
-		writeJSONError(w, http.StatusNotFound, "Subtitle not found")
+		writeJSONError(w, http.StatusNotFound, "Nie znaleziono napisów")
 		return
 	case status != http.StatusOK:
-		writeJSONError(w, http.StatusBadGateway, "Silo could not read the subtitle")
+		writeJSONError(w, http.StatusBadGateway, "Silo nie odczytało napisów")
 		return
 	}
 	filename := "subtitle-" + id
@@ -184,19 +184,19 @@ func (a *application) downloadSubtitle(w http.ResponseWriter, r *http.Request) {
 // cancelSubtitleAIJob asks Silo to stop a pending or running AI job.
 func (a *application) cancelSubtitleAIJob(w http.ResponseWriter, r *http.Request) {
 	if !sameOriginSettingsRequest(r) {
-		writeJSONError(w, http.StatusForbidden, "Same-origin request required")
+		writeJSONError(w, http.StatusForbidden, "Wymagane żądanie z tej samej strony")
 		return
 	}
 	id, ok := subtitleID(r)
 	if !ok {
-		writeJSONError(w, http.StatusBadRequest, "Invalid job")
+		writeJSONError(w, http.StatusBadRequest, "Nieprawidłowe zadanie")
 		return
 	}
 	status, _, _, err := a.subtitleRequest(r.Context(), http.MethodPost, "/api/v2/subtitles/ai/jobs/"+id+"/cancel", nil, maxResponseBytes)
 	switch {
 	case err != nil:
 		log.Printf("cancel subtitle job %s: %v", id, err)
-		writeJSONError(w, http.StatusBadGateway, "Silo is unavailable")
+		writeJSONError(w, http.StatusBadGateway, "Silo jest niedostępne")
 	case status == http.StatusNoContent:
 		a.cache.mu.Lock()
 		delete(a.cache.entries, "jobs-subtitle-ai")
@@ -204,9 +204,9 @@ func (a *application) cancelSubtitleAIJob(w http.ResponseWriter, r *http.Request
 		w.Header().Set("Cache-Control", "no-store")
 		w.WriteHeader(http.StatusNoContent)
 	case status == http.StatusNotFound:
-		writeJSONError(w, http.StatusNotFound, "Job not found")
+		writeJSONError(w, http.StatusNotFound, "Nie znaleziono zadania")
 	default:
 		log.Printf("cancel subtitle job %s: Silo returned %d", id, status)
-		writeJSONError(w, http.StatusBadGateway, "Silo could not stop the job")
+		writeJSONError(w, http.StatusBadGateway, "Silo nie zatrzymało zadania")
 	}
 }

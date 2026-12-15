@@ -28,19 +28,19 @@ window.TranscoderSettings = (() => {
     const current = ++generation;
     dirty = false;
     container.replaceChildren();
-    status.textContent = "Loading Silo transcoder settings...";
+    status.textContent = "Ładowanie ustawień transkodera Silo...";
     try {
       const response = await fetch("/api/transcoder", { cache: "no-store", signal: AbortSignal.timeout(15000) });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Unable to load transcoder settings");
+      if (!response.ok) throw new Error(data.error || "Nie udało się wczytać ustawień transkodera");
       let etag = response.headers.get("ETag");
-      if (!etag && !data.preview) throw new Error("Silo settings version is unavailable. Reload settings before editing.");
-      if (!Array.isArray(data.fields) || !data.values || !Array.isArray(data.restart_keys)) throw new Error("Invalid transcoder settings response");
+      if (!etag && !data.preview) throw new Error("Wersja ustawień Silo jest niedostępna. Przeładuj ustawienia przed edycją.");
+      if (!Array.isArray(data.fields) || !data.values || !Array.isArray(data.restart_keys)) throw new Error("Nieprawidłowa odpowiedź z ustawieniami transkodera");
       if (current !== generation) return;
       const original = { ...data.values };
       const inputs = new Map();
       const form = make("form", "transcoder-form");
-      if (data.preview) container.append(make("p", "settings-status", "Local preview. Changes do not affect the live Silo server."));
+      if (data.preview) container.append(make("p", "settings-status", "Lokalny podgląd. Zmiany nie wpływają na działający serwer Silo."));
       const groups = new Map();
       const restartKeys = new Set(data.restart_keys);
       for (const field of data.fields) {
@@ -55,8 +55,8 @@ window.TranscoderSettings = (() => {
         const row = make("label", "transcoder-field");
         const label = make("span", "transcoder-label", field.label);
         const supported = typeof original[field.key] === "string";
-        if (!supported) label.append(make("small", "", "Unavailable on this Silo version"));
-        else if (restartKeys.has(field.key)) label.append(make("small", "transcoder-restart-label", "Requires Silo restart"));
+        if (!supported) label.append(make("small", "", "Niedostępne w tej wersji Silo"));
+        else if (restartKeys.has(field.key)) label.append(make("small", "transcoder-restart-label", "Wymaga restartu Silo"));
         const input = make(field.type === "select" ? "select" : "input", "");
         input.setAttribute("aria-label", field.label);
         input.name = field.key;
@@ -97,7 +97,7 @@ window.TranscoderSettings = (() => {
           input.disabled = saving || uncertain || !supported;
           if (field.key === "playback.segment_retention_seconds") {
             const value = Number(input.value);
-            input.setCustomValidity(value > 0 && value < 120 ? "Use 0 or at least 120 seconds." : "");
+            input.setCustomValidity(value > 0 && value < 120 ? "Użyj 0 albo co najmniej 120 sekund." : "");
           }
         }
       }
@@ -114,10 +114,10 @@ window.TranscoderSettings = (() => {
         if (!dirty || !form.checkValidity()) return;
         const values = changes();
         const changed = Object.keys(values).map(key => inputs.get(key));
-        for (const { feedback } of changed) feedback.textContent = "Saving...";
+        for (const { feedback } of changed) feedback.textContent = "Zapisywanie...";
         saving = true;
         update();
-        status.textContent = data.preview ? "Saving in local preview..." : "Saving to Silo...";
+        status.textContent = data.preview ? "Zapisywanie w lokalnym podglądzie..." : "Zapisywanie w Silo...";
         let rejected = false;
         try {
           const response = await fetch("/api/transcoder", {
@@ -126,27 +126,27 @@ window.TranscoderSettings = (() => {
           });
           rejected = response.status === 400;
           const result = await response.json();
-          if (!response.ok) throw new Error(result.error || "Settings save could not be confirmed. Reload before retrying.");
+          if (!response.ok) throw new Error(result.error || "Nie udało się potwierdzić zapisu ustawień. Przeładuj przed ponowną próbą.");
           const nextETag = response.headers.get("ETag");
-          if (!nextETag && !data.preview) throw new Error("Settings save could not be confirmed. Reload before retrying.");
-          if (!result.values || Object.keys(values).some(key => typeof result.values[key] !== "string")) throw new Error("Settings save could not be confirmed. Reload before retrying.");
+          if (!nextETag && !data.preview) throw new Error("Nie udało się potwierdzić zapisu ustawień. Przeładuj przed ponowną próbą.");
+          if (!result.values || Object.keys(values).some(key => typeof result.values[key] !== "string")) throw new Error("Nie udało się potwierdzić zapisu ustawień. Przeładuj przed ponowną próbą.");
           etag = nextETag;
           Object.assign(original, result.values);
           if (result.restart_required) window.dispatchEvent(new CustomEvent("monitor-restart-required", { detail: { preview: data.preview === true } }));
           restore();
-          for (const { field, feedback } of changed) feedback.textContent = data.preview ? "Saved in preview" : result.restart_required_keys?.includes(field.key) ? "Saved. Silo restart required." : "Saved";
-          status.textContent = data.preview ? "Saved in local preview. Live Silo unchanged." : result.restart_required ? "Saved. Silo restart required for some changes." : "Saved to Silo";
+          for (const { field, feedback } of changed) feedback.textContent = data.preview ? "Zapisano w podglądzie" : result.restart_required_keys?.includes(field.key) ? "Zapisano. Wymagany restart Silo." : "Zapisano";
+          status.textContent = data.preview ? "Zapisano w lokalnym podglądzie. Działające Silo bez zmian." : result.restart_required ? "Zapisano. Część zmian wymaga restartu Silo." : "Zapisano w Silo";
         } catch (error) {
           if (rejected) restore();
           else {
             uncertain = true;
-            const reload = make("button", "settings-command", "Reload settings");
+            const reload = make("button", "settings-command", "Przeładuj ustawienia");
             reload.type = "button";
             reload.addEventListener("click", () => open(container, status));
             form.append(reload);
           }
-          for (const { feedback } of changed) feedback.textContent = rejected ? "Not saved. Previous value restored." : "Save not confirmed. Reload settings.";
-          status.textContent = error.message || "Settings save could not be confirmed. Reload before retrying.";
+          for (const { feedback } of changed) feedback.textContent = rejected ? "Nie zapisano. Przywrócono poprzednią wartość." : "Zapis niepotwierdzony. Przeładuj ustawienia.";
+          status.textContent = error.message || "Nie udało się potwierdzić zapisu ustawień. Przeładuj przed ponowną próbą.";
         } finally {
           saving = false;
           update();
@@ -166,8 +166,8 @@ window.TranscoderSettings = (() => {
       status.textContent = "";
     } catch (error) {
       if (current !== generation) return;
-      status.textContent = error.message || "Unable to load transcoder settings";
-      const retry = make("button", "settings-command", "Retry");
+      status.textContent = error.message || "Nie udało się wczytać ustawień transkodera";
+      const retry = make("button", "settings-command", "Ponów");
       retry.type = "button";
       retry.addEventListener("click", () => open(container, status));
       container.append(retry);

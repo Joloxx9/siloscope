@@ -604,13 +604,13 @@ func (app *application) statsJSON(writer http.ResponseWriter, request *http.Requ
 	writer.Header().Set("Cache-Control", "no-store")
 	writer.Header().Set("Content-Type", "application/json")
 	if app.store == nil {
-		writeJSONError(writer, http.StatusServiceUnavailable, "History storage is not configured")
+		writeJSONError(writer, http.StatusServiceUnavailable, "Zapisywanie historii nie jest skonfigurowane")
 		return
 	}
 	personID, _ := strconv.ParseInt(request.URL.Query().Get("person"), 10, 64)
 	payload, err := app.buildStats(request, personID)
 	if err != nil {
-		writeJSONError(writer, http.StatusInternalServerError, "Stats could not be read")
+		writeJSONError(writer, http.StatusInternalServerError, "Nie udało się odczytać statystyk")
 		return
 	}
 	if personID > 0 {
@@ -623,7 +623,7 @@ func (app *application) statsJSON(writer http.ResponseWriter, request *http.Requ
 			}
 		}
 		if payload.Person == nil {
-			writeJSONError(writer, http.StatusNotFound, "Person not found")
+			writeJSONError(writer, http.StatusNotFound, "Nie znaleziono osoby")
 			return
 		}
 	}
@@ -648,19 +648,19 @@ func (app *application) usersJSON(writer http.ResponseWriter, request *http.Requ
 	writer.Header().Set("Cache-Control", "no-store")
 	writer.Header().Set("Content-Type", "application/json")
 	if app.store == nil {
-		writeJSONError(writer, http.StatusServiceUnavailable, "History storage is not configured")
+		writeJSONError(writer, http.StatusServiceUnavailable, "Zapisywanie historii nie jest skonfigurowane")
 		return
 	}
 	r := parseStatsRange(request)
 	source := request.URL.Query().Get("source")
 	plays, err := app.loadStatsPlays(request, r, source, 0)
 	if err != nil {
-		writeJSONError(writer, http.StatusInternalServerError, "Users could not be read")
+		writeJSONError(writer, http.StatusInternalServerError, "Nie udało się odczytać użytkowników")
 		return
 	}
 	people, err := app.store.listPeople(request.Context())
 	if err != nil {
-		writeJSONError(writer, http.StatusInternalServerError, "Users could not be read")
+		writeJSONError(writer, http.StatusInternalServerError, "Nie udało się odczytać użytkowników")
 		return
 	}
 	summaries := map[int64]*userSummary{}

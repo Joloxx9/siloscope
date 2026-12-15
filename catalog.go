@@ -244,29 +244,29 @@ func (app *application) libraryStatsJSON(writer http.ResponseWriter, request *ht
 	writer.Header().Set("Cache-Control", "no-store")
 	writer.Header().Set("Content-Type", "application/json")
 	if app.store == nil {
-		writeJSONError(writer, http.StatusServiceUnavailable, "History storage is not configured")
+		writeJSONError(writer, http.StatusServiceUnavailable, "Zapisywanie historii nie jest skonfigurowane")
 		return
 	}
 	r := parseStatsRange(request)
 	ctx := request.Context()
 	items, err := app.store.loadCatalog(ctx)
 	if err != nil {
-		writeJSONError(writer, http.StatusInternalServerError, "Library stats could not be read")
+		writeJSONError(writer, http.StatusInternalServerError, "Nie udało się odczytać statystyk bibliotek")
 		return
 	}
 	plays, err := app.loadStatsPlays(request, r, request.URL.Query().Get("source"), 0)
 	if err != nil {
-		writeJSONError(writer, http.StatusInternalServerError, "Library stats could not be read")
+		writeJSONError(writer, http.StatusInternalServerError, "Nie udało się odczytać statystyk bibliotek")
 		return
 	}
 	played, playPosters, err := app.store.playedTitles(ctx)
 	if err != nil {
-		writeJSONError(writer, http.StatusInternalServerError, "Library stats could not be read")
+		writeJSONError(writer, http.StatusInternalServerError, "Nie udało się odczytać statystyk bibliotek")
 		return
 	}
 	posters, err := app.store.catalogPosters(ctx)
 	if err != nil {
-		writeJSONError(writer, http.StatusInternalServerError, "Library stats could not be read")
+		writeJSONError(writer, http.StatusInternalServerError, "Nie udało się odczytać statystyk bibliotek")
 		return
 	}
 	app.libraryUsage.mu.RLock()

@@ -40,7 +40,7 @@ test("the clock follows the device's 12- or 24-hour style", () => {
   assert.equal(PlaybackTime.formatClock(morning, "en-GB"), "09:05");
 });
 
-test("label reads Ends and the time", () => {
+test("label reads Koniec and the time", () => {
   const session = { file_duration: 3000, position_seconds: 1800 };
-  assert.equal(PlaybackTime.endsLabel(session, now, "en-GB"), `Ends ${PlaybackTime.formatClock(new Date(now + 1200 * 1000), "en-GB")}`);
+  assert.equal(PlaybackTime.endsLabel(session, now, "en-GB"), `Koniec ${PlaybackTime.formatClock(new Date(now + 1200 * 1000), "en-GB")}`);
 });

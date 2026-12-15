@@ -371,7 +371,7 @@ func (a *application) routes() http.Handler {
 		mux.HandleFunc("POST /api/library/retry-search", a.replacementRetry)
 	} else {
 		disabled := func(w http.ResponseWriter, _ *http.Request) {
-			writeJSONError(w, http.StatusNotFound, "Library is disabled")
+			writeJSONError(w, http.StatusNotFound, "Biblioteka jest wyłączona")
 		}
 		mux.HandleFunc("/api/library", disabled)
 		mux.HandleFunc("/api/library/", disabled)
@@ -642,7 +642,7 @@ func (a *application) proxyJSON(cacheKey, upstreamPath string, cacheTTL time.Dur
 		body, contentType, err := a.fetch(r.Context(), cacheKey, upstreamPath, cacheTTL)
 		if err != nil {
 			log.Printf("upstream %s: %v", cacheKey, err)
-			writeJSONError(w, http.StatusBadGateway, "Silo is unavailable")
+			writeJSONError(w, http.StatusBadGateway, "Silo jest niedostępne")
 			return
 		}
 

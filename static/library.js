@@ -32,8 +32,8 @@ const Library = (() => {
     const response = await fetch(endpoint, options);
     let value;
     try { value = await response.json(); }
-    catch { throw new Error(`Library returned an invalid response (HTTP ${response.status}). Check the connection or proxy and try again.`); }
-    if (!response.ok) throw new Error(value?.error || `Library request failed (HTTP ${response.status})`);
+    catch { throw new Error(`Biblioteka zwróciła nieprawidłową odpowiedź (HTTP ${response.status}). Sprawdź połączenie lub proxy i spróbuj ponownie.`); }
+    if (!response.ok) throw new Error(value?.error || `Żądanie Biblioteki nie powiodło się (HTTP ${response.status})`);
     return value;
   }
   async function configure() {
@@ -41,7 +41,7 @@ const Library = (() => {
     loadingConfig = true;
     try {
       const config = await api("/api/library");
-      if (!Array.isArray(config.sources)) throw new Error("Library configuration unavailable");
+      if (!Array.isArray(config.sources)) throw new Error("Konfiguracja Biblioteki niedostępna");
       enabled = config.replacements_enabled === true;
       for (const input of form.querySelectorAll('[name="library-source"]')) input.disabled = !config.sources.includes(input.value);
       if (!config.sources.includes(source)) source = config.sources[0] || "radarr";
@@ -52,8 +52,8 @@ const Library = (() => {
       status.textContent = "";
       // Say what to set, since this tab does nothing until it is connected.
       setup.textContent = config.sources.length === 0
-        ? "Connect Sonarr or Radarr to use this: set SONARR_URL and SONARR_API_KEY, or RADARR_URL and RADARR_API_KEY, in Siloscope's .env, then restart it."
-        : !enabled ? "Replace is off. Set ARR_REPLACEMENTS_ENABLED=true in Siloscope's .env and restart it to turn it on." : "";
+        ? "Aby z tego korzystać, połącz Sonarr albo Radarr w Ustawienia → Połączenia → Biblioteka."
+        : !enabled ? "Podmiana jest wyłączona. Włącz „Zezwól na podmianę plików” w Ustawienia → Połączenia → Biblioteka." : "";
       setup.hidden = !setup.textContent;
       initialized = true;
       if (!query.disabled && (series || query.value.trim().length >= 2)) void search();
@@ -74,22 +74,22 @@ const Library = (() => {
     if (!append) { offset = 0; list.replaceChildren(); }
     if (!initialized || query.disabled) return;
     if (!series && query.value.trim().length < 2) { status.textContent = ""; return; }
-    status.textContent = "Searching...";
+    status.textContent = "Wyszukiwanie...";
     const params = new URLSearchParams({ source, q: query.value.trim(), offset: String(offset) });
     if (series) params.set("series_id", String(series.id));
     try {
       const result = await api(`/api/library/items?${params}`, undefined, AbortSignal.any([searchController.signal, AbortSignal.timeout(40000)]));
       if (revision !== generation) return;
-      if (!Array.isArray(result.items)) throw new Error("Invalid library response");
+      if (!Array.isArray(result.items)) throw new Error("Nieprawidłowa odpowiedź Biblioteki");
       for (const item of result.items) {
         const row = node("li", "library-row");
         const copy = node("div", "library-copy");
         copy.append(node("strong", "", item.kind === "episode" ? `S${item.season} E${item.episode} - ${item.title}` : item.title));
-        copy.append(node("span", "metric-detail", item.kind === "series" ? `${item.year || ""}` : [item.series_title, item.year, item.has_file ? "File available" : "No file"].filter(Boolean).join(" · ")));
-        const action = node("button", "settings-command", item.kind === "series" ? "Episodes" : "Replace");
+        copy.append(node("span", "metric-detail", item.kind === "series" ? `${item.year || ""}` : [item.series_title, item.year, item.has_file ? "Plik dostępny" : "Brak pliku"].filter(Boolean).join(" · ")));
+        const action = node("button", "settings-command", item.kind === "series" ? "Odcinki" : "Podmień");
         action.type = "button";
         action.disabled = item.kind !== "series" && (!enabled || !item.has_file);
-        if (!enabled && item.kind !== "series") action.title = "Replacements disabled";
+        if (!enabled && item.kind !== "series") action.title = "Podmiany wyłączone";
         action.addEventListener("click", () => {
           if (item.kind === "series") {
             previousQuery = query.value;
@@ -105,7 +105,7 @@ const Library = (() => {
       }
       offset = result.next_offset;
       more.hidden = !result.has_more;
-      status.textContent = list.childElementCount ? "" : "No matching items";
+      status.textContent = list.childElementCount ? "" : "Brak pasujących pozycji";
     } catch (error) { if (revision === generation && !searchController.signal.aborted) status.textContent = error.message; }
   }
   async function showPreview(selectedSource, item, button) {
@@ -114,12 +114,12 @@ const Library = (() => {
     button.disabled = true;
     try {
       preview = await api("/api/library/preview", { source: selectedSource, item_id: item.id });
-      if (!preview.token || !preview.target) throw new Error("File preview unavailable");
+      if (!preview.token || !preview.target) throw new Error("Podgląd pliku niedostępny");
       if (section.hidden) return;
       const target = preview.target;
       document.getElementById("replacement-title").textContent = target.title;
       document.getElementById("replacement-file").textContent = [target.filename, target.quality, Number.isFinite(target.size) ? `${(target.size / 1073741824).toFixed(2)} GiB` : ""].filter(Boolean).join(" · ");
-      document.getElementById("replacement-release").textContent = `Blocklist: ${target.release_title}`;
+      document.getElementById("replacement-release").textContent = `Do zablokowania: ${target.release_title}`;
       dialogStatus.textContent = "";
       confirm.disabled = false;
       dialog.showModal();
@@ -133,7 +133,7 @@ const Library = (() => {
     submitting = true;
     confirm.disabled = true;
     cancel.disabled = true;
-    dialogStatus.textContent = "Submitting replacement...";
+    dialogStatus.textContent = "Zlecanie podmiany...";
     try {
       await api("/api/library/replace", { token: preview.token });
       dialog.close();
@@ -141,7 +141,7 @@ const Library = (() => {
       void refreshOperations();
       void search();
     } catch (error) {
-      dialogStatus.textContent = `${error.message}. Check recent operations before trying again.`;
+      dialogStatus.textContent = `${error.message}. Sprawdź ostatnie operacje przed ponowną próbą.`;
       confirm.disabled = false;
       pollUntil = Date.now() + 120000;
       void refreshOperations();
@@ -154,7 +154,7 @@ const Library = (() => {
     clearTimeout(pollTimer);
     try {
       let jobs = await api("/api/library/operations");
-      if (!Array.isArray(jobs)) throw new Error("Operation history unavailable");
+      if (!Array.isArray(jobs)) throw new Error("Historia operacji niedostępna");
       let checked = 0;
       for (let index = 0; index < jobs.length && checked < 5; index++) {
         if (jobs[index].state === "search_queued") {
@@ -169,7 +169,7 @@ const Library = (() => {
         copy.append(node("strong", "", job.target.title), node("span", "metric-detail", job.message));
         row.append(copy);
         if (job.state === "search_failed" && enabled) {
-          const retry = node("button", "settings-command", "Retry search");
+          const retry = node("button", "settings-command", "Ponów wyszukiwanie");
           retry.type = "button";
           retry.addEventListener("click", async () => {
             retry.disabled = true;
@@ -181,9 +181,9 @@ const Library = (() => {
         }
         operations.append(row);
       }
-      document.getElementById("library-operation-status").textContent = jobs.length ? "" : "No replacement operations";
+      document.getElementById("library-operation-status").textContent = jobs.length ? "" : "Brak operacji podmiany";
       if (Date.now() < pollUntil && jobs.some(job => ["preparing", "deleting", "deleted", "blocklisting", "searching", "search_queued"].includes(job.state))) pollTimer = setTimeout(refreshOperations, 5000);
-    } catch { document.getElementById("library-operation-status").textContent = "Operation history unavailable"; }
+    } catch { document.getElementById("library-operation-status").textContent = "Historia operacji niedostępna"; }
     finally { polling = false; }
   }
   form.addEventListener("submit", event => { event.preventDefault(); clearTimeout(debounce); void search(); });

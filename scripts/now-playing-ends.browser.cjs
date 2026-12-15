@@ -1,4 +1,4 @@
-// Browser check for the Now Playing "Ends HH:MM" line and card text size.
+// Browser check for the Now Playing "Koniec HH:MM" line and card text size.
 // Serve static/ (e.g. `python3 -m http.server 18198 -d static`) or a running
 // Siloscope with AUTH_MODE=none, then: node scripts/now-playing-ends.browser.cjs
 process.env.TZ = process.env.TZ || "UTC";
@@ -18,7 +18,7 @@ const silo = [
   { session_id: "d", user_id: 4, username: "Casey", media_title: "Copper Valley", media_type: "movie", play_method: "transcode", target_resolution: "720p", source_audio_codec: "aac", source_bitrate_kbps: 6000, client_label: "Kitchen Roku", file_duration: 7200, position_seconds: 2000, started_at: ago(33) },
 ];
 // The page runs with the same time zone and locale, so it must show this.
-const clock = (seconds, locale = "en-US") => `Ends ${PlaybackTime.formatClock(new Date(now + seconds * 1000), locale)}`;
+const clock = (seconds, locale = "pl-PL") => `Koniec ${PlaybackTime.formatClock(new Date(now + seconds * 1000), locale)}`;
 
 async function cardMetrics(page) {
   return page.locator(".session-card").evaluateAll(cards => cards.map(card => {

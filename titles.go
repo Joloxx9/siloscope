@@ -61,18 +61,18 @@ func (app *application) titleStatsJSON(writer http.ResponseWriter, request *http
 	writer.Header().Set("Cache-Control", "no-store")
 	writer.Header().Set("Content-Type", "application/json")
 	if app.store == nil {
-		writeJSONError(writer, http.StatusServiceUnavailable, "History storage is not configured")
+		writeJSONError(writer, http.StatusServiceUnavailable, "Zapisywanie historii nie jest skonfigurowane")
 		return
 	}
 	key := request.URL.Query().Get("key")
 	if !strings.HasPrefix(key, "movie:") && !strings.HasPrefix(key, "show:") {
-		writeJSONError(writer, http.StatusBadRequest, "A title key is required")
+		writeJSONError(writer, http.StatusBadRequest, "Wymagany jest klucz tytułu")
 		return
 	}
 	r := parseStatsRange(request)
 	plays, err := app.loadStatsPlays(request, r, request.URL.Query().Get("source"), 0)
 	if err != nil {
-		writeJSONError(writer, http.StatusInternalServerError, "Stats could not be read")
+		writeJSONError(writer, http.StatusInternalServerError, "Nie udało się odczytać statystyk")
 		return
 	}
 	matching := plays[:0]
@@ -82,7 +82,7 @@ func (app *application) titleStatsJSON(writer http.ResponseWriter, request *http
 		}
 	}
 	if len(matching) == 0 {
-		writeJSONError(writer, http.StatusNotFound, "No plays of this title in this period")
+		writeJSONError(writer, http.StatusNotFound, "Brak odtworzeń tego tytułu w tym okresie")
 		return
 	}
 	_ = json.NewEncoder(writer).Encode(buildTitleStats(key, matching, r))

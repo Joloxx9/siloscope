@@ -106,7 +106,7 @@ func TestSignInAdmitsOnlySiloAdministrators(t *testing.T) {
 	if response, _ := post("/api/auth/login", `{"username":"neil","password":"wrong"}`); response.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("wrong password = %d", response.StatusCode)
 	}
-	if response, payload := post("/api/auth/login", `{"username":"kid","password":"right"}`); response.StatusCode != http.StatusForbidden || !strings.Contains(payload["error"].(string), "administrators") {
+	if response, payload := post("/api/auth/login", `{"username":"kid","password":"right"}`); response.StatusCode != http.StatusForbidden || !strings.Contains(payload["error"].(string), "administratorzy") {
 		t.Fatalf("non-admin = %d %v", response.StatusCode, payload)
 	}
 	if code := get("/api/activity").StatusCode; code != http.StatusUnauthorized {

@@ -257,12 +257,12 @@ func (auth *authService) launchSettingsJSON(writer http.ResponseWriter, request 
 
 func (auth *authService) launchRegenerateJSON(writer http.ResponseWriter, request *http.Request) {
 	if !sameOriginSettingsRequest(request) {
-		writeJSONError(writer, http.StatusForbidden, "Cross-site request refused")
+		writeJSONError(writer, http.StatusForbidden, "Odrzucono żądanie z innej strony")
 		return
 	}
 	secret, err := auth.launch.regenerate()
 	if err != nil {
-		writeJSONError(writer, http.StatusConflict, "The secret is set by SILO_LAUNCH_SECRET. Change it there.")
+		writeJSONError(writer, http.StatusConflict, "Sekret jest ustawiony przez SILO_LAUNCH_SECRET. Zmień go tam.")
 		return
 	}
 	writeAuthJSON(writer, http.StatusOK, map[string]any{"secret": secret})

@@ -62,15 +62,15 @@ const headings = {
             await page.locator('[data-order="disk-down"]').click();
             assert.equal(await page.locator('.settings-order-row').first().locator('span').textContent(), 'CPU');
             assert.ok(await page.locator('[data-order="disk-down"]').evaluate(element => element === document.activeElement));
-            await page.getByLabel('Graph time window', { exact: true }).selectOption('3');
-            await page.getByLabel('Graph height', { exact: true }).press('End');
+            await page.getByLabel('Okno czasowe wykresu', { exact: true }).selectOption('3');
+            await page.getByLabel('Wysokość wykresu', { exact: true }).press('End');
             const stored = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), preferences.storageKey);
             assert.equal(stored.chartHeight, 220);
             assert.equal(stored.chartMinutes, 3);
             assert.equal(stored.visibility['system.cpu.chart'], false);
             await page.locator('#reset-tab-settings').click();
             assert.ok(await page.locator('input[data-key="cpu.chart"]').isChecked());
-            assert.equal(await page.getByLabel('Graph time window', { exact: true }).inputValue(), '5');
+            assert.equal(await page.getByLabel('Okno czasowe wykresu', { exact: true }).inputValue(), '5');
           }
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
           await page.locator('.page-shell').evaluate(element => { element.scrollTop = 0; });
@@ -78,7 +78,7 @@ const headings = {
           await page.locator('.page-shell').evaluate(element => { element.scrollTop = element.scrollHeight; });
           assert.ok(await page.evaluate(() => document.querySelector('#settings-options').getBoundingClientRect().bottom <= document.querySelector('.bottom-tabs').getBoundingClientRect().top));
           await page.screenshot({ path: `/tmp/siloscope-settings-${group}-bottom-${engine.name()}-${width}.png` });
-          await page.getByRole('button', { name: 'Back to settings', exact: true }).click();
+          await page.getByRole('button', { name: 'Wróć do ustawień', exact: true }).click();
           assert.ok(await page.locator('#settings-menu').isVisible());
         }
         await page.locator('[data-group="playing"]').click();
@@ -120,11 +120,11 @@ const headings = {
         await page.locator('#reset-tab-settings').click();
         assert.equal(await page.locator('input[data-key="ends"]').isChecked(), false);
         assert.equal(await page.locator('input[data-key="adaptive"]').isChecked(), false);
-        await page.getByRole('button', { name: 'Back to settings', exact: true }).click();
+        await page.getByRole('button', { name: 'Wróć do ustawień', exact: true }).click();
         await page.locator('[data-group="navigation"]').click();
         assert.equal((await page.locator('.settings-order-row > span').allTextContents()).includes('Library'), libraryEnabled);
         await page.locator('[data-order="settings-up"]').click();
-        await page.getByRole('button', { name: 'Back to settings', exact: true }).click();
+        await page.getByRole('button', { name: 'Wróć do ustawień', exact: true }).click();
         await page.locator('[data-group="transcoder"]').click();
         await page.locator('.transcoder-form').waitFor();
         assert.deepEqual(await page.locator('.transcoder-form h4').allTextContents(), [...new Set(transcoderFields.map(field => field.group))]);
@@ -132,7 +132,7 @@ const headings = {
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         await page.locator('.page-shell').evaluate(element => { element.scrollTop = 0; });
         await page.screenshot({ path: `/tmp/siloscope-settings-transcoder-${engine.name()}-${width}.png` });
-        await page.getByRole('button', { name: 'Back to settings', exact: true }).click();
+        await page.getByRole('button', { name: 'Wróć do ustawień', exact: true }).click();
         assert.ok(await page.locator('#settings-menu').isVisible());
         assert.deepEqual(errors, []);
         await page.close();

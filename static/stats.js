@@ -14,9 +14,9 @@ const MonitorStats = (() => {
     Object.assign(COLORS, { series: color("--series-1"), transcode: color("--series-2"), direct_play: color("--series-3"), direct_stream: color("--series-1") });
   }
   readColors();
-  const METHOD_LABELS = { direct_play: "Direct play", direct_stream: "Direct stream", transcode: "Transcode" };
-  const RANGES = [["7d", "Week"], ["30d", "Month"], ["365d", "Year"], ["all", "All"]];
-  const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const METHOD_LABELS = { direct_play: "Odtwarzanie bezpośrednie", direct_stream: "Strumień bezpośredni", transcode: "Transkodowanie" };
+  const RANGES = [["7d", "Tydzień"], ["30d", "Miesiąc"], ["365d", "Rok"], ["all", "Wszystko"]];
+  const WEEKDAYS = ["pon", "wt", "śr", "czw", "pt", "sob", "nd"];
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 
   const state = { renaming: false, renameDraft: "", renameError: "", renameSaving: false, people: [], notice: "", view: "overview", range: "7d", source: "all", person: null, title: null, titleFrom: null, titleData: null, data: null, users: null, libraries: null, sort: "plays", query: "", loading: false, error: "" };
@@ -35,30 +35,36 @@ const MonitorStats = (() => {
     return node;
   }
 
+  const PLURALS = {
+    device: ["urządzenie", "urządzenia", "urządzeń"], episode: ["odcinek", "odcinki", "odcinków"], play: ["odtworzenie", "odtworzenia", "odtworzeń"],
+    rewatch: ["powtórka", "powtórki", "powtórek"], stream: ["strumień", "strumienie", "strumieni"], title: ["tytuł", "tytuły", "tytułów"], transcode: ["transkodowanie", "transkodowania", "transkodowań"],
+  };
+
   function plural(count, word) {
-    return `${Number(count).toLocaleString()} ${word}${count === 1 ? "" : /(ch|sh|s|x)$/.test(word) ? "es" : "s"}`;
+    const forms = PLURALS[word];
+    return forms ? `${Number(count).toLocaleString("pl-PL")} ${PL.form(count, forms)}` : `${Number(count).toLocaleString("pl-PL")} ${word}`;
   }
 
   function duration(seconds) {
     const total = Math.round(Math.max(0, Number(seconds) || 0) / 60);
-    if (total >= 60 * 24) return `${Math.floor(total / 1440)}d ${Math.floor((total % 1440) / 60)}h`;
-    if (total >= 60) return `${Math.floor(total / 60)}h ${total % 60}m`;
-    return `${total}m`;
+    if (total >= 60 * 24) return `${Math.floor(total / 1440)} d ${Math.floor((total % 1440) / 60)} godz.`;
+    if (total >= 60) return `${Math.floor(total / 60)} godz. ${total % 60} min`;
+    return `${total} min`;
   }
 
   function relative(ms) {
-    return ms ? TimeAgo.format(ms) : "Never";
+    return ms ? TimeAgo.format(ms) : "Nigdy";
   }
 
   function bucketLabel(iso, bucket, long = false) {
     const date = new Date(iso);
-    if (bucket === "month") return date.toLocaleDateString(undefined, { month: "short", year: long ? "numeric" : "2-digit" });
-    if (bucket === "week" && long) return `Week of ${date.toLocaleDateString(undefined, { day: "numeric", month: "short" })}`;
-    return date.toLocaleDateString(undefined, long ? { weekday: "short", day: "numeric", month: "short" } : { day: "numeric", month: "short" });
+    if (bucket === "month") return date.toLocaleDateString("pl-PL", { month: "short", year: long ? "numeric" : "2-digit" });
+    if (bucket === "week" && long) return `Tydzień od ${date.toLocaleDateString("pl-PL", { day: "numeric", month: "short" })}`;
+    return date.toLocaleDateString("pl-PL", long ? { weekday: "short", day: "numeric", month: "short" } : { day: "numeric", month: "short" });
   }
 
   function hourLabel(hour) {
-    return new Date(2000, 0, 1, hour).toLocaleTimeString(undefined, { hour: "numeric" });
+    return new Date(2000, 0, 1, hour).toLocaleTimeString("pl-PL", { hour: "numeric" });
   }
 
   function niceMax(value) {
@@ -177,8 +183,8 @@ const MonitorStats = (() => {
       for (const dot of dots) dot.setAttribute("visibility", "hidden");
       tip.hide();
     });
-    chart.setAttribute("aria-label", series.map(item => item.label).join(" and ") + " over time");
-    wrap.append(dataTable(chart.getAttribute("aria-label"), ["Period", ...series.map(item => item.label)],
+    chart.setAttribute("aria-label", series.map(item => item.label).join(" i ") + " w czasie");
+    wrap.append(dataTable(chart.getAttribute("aria-label"), ["Okres", ...series.map(item => item.label)],
       points.map(point => [bucketLabel(point.t, bucket, true), ...series.map(item => format(item.value(point)))])));
     return wrap;
   }
@@ -235,13 +241,13 @@ const MonitorStats = (() => {
     const gridWidth = left + 24 * cell + 23 * gap;
     const height = 7 * cell + 6 * gap + bottom;
     const max = Math.max(0, ...grid.flat());
-    const dayName = index => new Date(2024, 0, 1 + index).toLocaleDateString(undefined, { weekday: "long" });
+    const dayName = index => new Date(2024, 0, 1 + index).toLocaleDateString("pl-PL", { weekday: "long" });
     const chart = svg("svg", { viewBox: `0 0 ${gridWidth} ${height}`, width: gridWidth, height, role: "img", class: "stats-heatmap" });
     let busiest = [0, 0];
     grid.forEach((row, day) => row.forEach((value, hour) => { if (value > grid[busiest[0]][busiest[1]]) busiest = [day, hour]; }));
     chart.setAttribute("aria-label", max
-      ? `Plays by day and hour. Busiest: ${dayName(busiest[0])} ${hourLabel(busiest[1])}, ${plural(max, "play")}`
-      : "Plays by day and hour: none");
+      ? `Odtworzenia według dnia i godziny. Najwięcej: ${dayName(busiest[0])} ${hourLabel(busiest[1])}, ${plural(max, "play")}`
+      : "Odtworzenia według dnia i godziny: brak");
     const tip = tooltipLayer(wrap);
     const level = value => (value && max ? Math.ceil((value / max) * 4) : 0);
     const fill = (rect, step) => {
@@ -276,7 +282,7 @@ const MonitorStats = (() => {
     }
     const legend = make("div", "stats-heat-legend");
     legend.style.maxWidth = `${gridWidth}px`; // ends under the grid, which stops short of wide cards
-    legend.append(make("span", "", "Less"));
+    legend.append(make("span", "", "Mniej"));
     for (let step = 0; step <= 4; step++) {
       const swatch = make("span", step ? "stats-heat-swatch" : "stats-heat-swatch empty");
       if (step) {
@@ -285,17 +291,17 @@ const MonitorStats = (() => {
       }
       legend.append(swatch);
     }
-    legend.append(make("span", "", "More"));
+    legend.append(make("span", "", "Więcej"));
     wrap.append(chart, legend);
     return wrap;
   }
 
   function statTiles(totals, includeUsers) {
     const grid = make("div", "stats-tiles");
-    const tiles = [["Plays", totals.plays.toLocaleString()], ["Watch time", duration(totals.watch_seconds)]];
-    if (includeUsers) tiles.push(["Users", totals.users.toLocaleString()]);
-    tiles.push(["Titles", totals.titles.toLocaleString()]);
-    if (!includeUsers) tiles.push(["Devices", totals.devices.toLocaleString()]);
+    const tiles = [["Odtworzenia", totals.plays.toLocaleString("pl-PL")], ["Czas oglądania", duration(totals.watch_seconds)]];
+    if (includeUsers) tiles.push(["Użytkownicy", totals.users.toLocaleString("pl-PL")]);
+    tiles.push(["Tytuły", totals.titles.toLocaleString("pl-PL")]);
+    if (!includeUsers) tiles.push(["Urządzenia", totals.devices.toLocaleString("pl-PL")]);
     for (const [label, value] of tiles) {
       const tile = make("div", "stats-tile");
       tile.append(make("strong", "stats-tile-value", value), make("span", "stats-tile-label", label));
@@ -305,11 +311,11 @@ const MonitorStats = (() => {
   }
 
   function methodCard(methods) {
-    const node = card("Stream quality");
+    const node = card("Jakość strumieni");
     const keys = ["direct_play", "direct_stream", "transcode"];
     const total = keys.reduce((sum, key) => sum + (methods[key] || 0), 0);
     if (total === 0) {
-      node.append(make("p", "stats-empty", "No plays in this period"));
+      node.append(make("p", "stats-empty", "Brak odtworzeń w tym okresie"));
       return node;
     }
     const bar = make("div", "stats-segments");
@@ -341,7 +347,7 @@ const MonitorStats = (() => {
   function rankedBars(title, items, unit) {
     const node = card(title);
     if (!items?.length) {
-      node.append(make("p", "stats-empty", "No plays in this period"));
+      node.append(make("p", "stats-empty", "Brak odtworzeń w tym okresie"));
       return node;
     }
     const top = Math.max(...items.map(item => item.plays));
@@ -373,44 +379,44 @@ const MonitorStats = (() => {
     if (!quality) return [];
     const cards = [];
     const transcodes = (quality.hardware_transcodes || 0) + (quality.software_transcodes || 0);
-    const reasons = rankedBars("Why streams transcode", quality.reasons, "stream");
+    const reasons = rankedBars("Dlaczego strumienie są transkodowane", quality.reasons, "stream");
     if (!quality.reasons?.length) {
-      reasons.querySelector(".stats-empty").textContent = transcodes ? "No reasons recorded for these transcodes" : "No transcodes in this period";
+      reasons.querySelector(".stats-empty").textContent = transcodes ? "Brak zapisanych powodów tych transkodowań" : "Brak transkodowań w tym okresie";
     }
     if (transcodes) {
       const hardware = Math.round((quality.hardware_transcodes / transcodes) * 100);
-      reasons.append(make("p", "stats-muted stats-peak", `${plural(transcodes, "transcode")} · ${hardware}% hardware, ${100 - hardware}% software`));
+      reasons.append(make("p", "stats-muted stats-peak", `${plural(transcodes, "transcode")} · ${hardware}% sprzętowo, ${100 - hardware}% programowo`));
     }
     cards.push(reasons);
 
-    const devices = card("Direct play by device");
+    const devices = card("Odtwarzanie bezpośrednie według urządzeń");
     if (quality.devices?.length) {
       const list = make("ol", "stats-meters");
       for (const device of quality.devices) {
         const direct = device.direct_play + device.direct_stream;
         const percent = device.plays ? Math.round((direct / device.plays) * 100) : 0;
         const row = make("li", "stats-meter");
-        row.title = `${device.name}: ${device.direct_play} direct play, ${device.direct_stream} direct stream, ${device.transcode} transcode`;
+        row.title = `${device.name}: bezpośrednio ${device.direct_play}, strumień bezpośredni ${device.direct_stream}, transkodowanie ${device.transcode}`;
         const track = make("span", "stats-meter-track");
         const fill = make("span", "stats-meter-fill");
         fill.style.width = `${percent}%`;
         fill.style.background = COLORS.direct_play;
         track.append(fill);
-        row.append(make("span", "stats-meter-name", device.name), track, make("span", "stats-meter-value", `${percent}% of ${plural(device.plays, "stream")}`));
+        row.append(make("span", "stats-meter-name", device.name), track, make("span", "stats-meter-value", `${percent}% z ${plural(device.plays, "stream")}`));
         list.append(row);
       }
       devices.append(list);
     } else {
-      devices.append(make("p", "stats-empty", "No plays in this period"));
+      devices.append(make("p", "stats-empty", "Brak odtworzeń w tym okresie"));
     }
-    const resolutions = rankedBars("Resolution changes", quality.resolution_changes, "stream");
-    if (!quality.resolution_changes?.length) resolutions.querySelector(".stats-empty").textContent = "No resolution changes in this period";
+    const resolutions = rankedBars("Zmiany rozdzielczości", quality.resolution_changes, "stream");
+    if (!quality.resolution_changes?.length) resolutions.querySelector(".stats-empty").textContent = "Brak zmian rozdzielczości w tym okresie";
     cards.push(devices, resolutions);
 
     if (includeBandwidth && quality.bandwidth?.length) {
-      const bandwidth = card("Bandwidth (Mbps)");
+      const bandwidth = card("Przepustowość (Mb/s)");
       const legend = make("div", "stats-legend");
-      const series = [["Busiest minute", COLORS.series, point => point.peak_kbps / 1000], ["Local (average)", COLORS.direct_play, point => point.lan_kbps / 1000], ["Remote (average)", COLORS.transcode, point => point.wan_kbps / 1000]];
+      const series = [["Najbardziej obciążona minuta", COLORS.series, point => point.peak_kbps / 1000], ["Lokalnie (średnio)", COLORS.direct_play, point => point.lan_kbps / 1000], ["Zdalnie (średnio)", COLORS.transcode, point => point.wan_kbps / 1000]];
       for (const [label, color] of series) {
         const item = make("span", "stats-legend-label");
         const swatch = make("span", "stats-swatch");
@@ -420,7 +426,7 @@ const MonitorStats = (() => {
       }
       bandwidth.append(legend, lineChart(series.map(([label, color, value]) => ({ label, color, value })), quality.bandwidth, state.data?.bucket || "day", value => mbps(value * 1000)));
       const peak = quality.peak_bandwidth;
-      if (peak) bandwidth.append(make("p", "stats-muted stats-peak", `Peak ${mbps(peak.kbps)}, ${new Date(peak.at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}`));
+      if (peak) bandwidth.append(make("p", "stats-muted stats-peak", `Szczyt ${mbps(peak.kbps)}, ${new Date(peak.at).toLocaleString("pl-PL", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}`));
       cards.push(bandwidth);
     }
     return cards;
@@ -444,7 +450,7 @@ const MonitorStats = (() => {
   function topList(title, items, valueKey, valueLabel, onSelect, showPoster = true) {
     const node = card(title, "stats-top");
     if (!items?.length) {
-      node.append(make("p", "stats-empty", "Nothing yet"));
+      node.append(make("p", "stats-empty", "Jeszcze nic"));
       return node;
     }
     const heading = node.querySelector(".stats-card-title");
@@ -480,7 +486,7 @@ const MonitorStats = (() => {
   function recentList(title, plays, showPerson) {
     const node = card(title);
     if (!plays?.length) {
-      node.append(make("p", "stats-empty", "No plays in this period"));
+      node.append(make("p", "stats-empty", "Brak odtworzeń w tym okresie"));
       return node;
     }
     const list = make("ul", "stats-recent");
@@ -489,10 +495,10 @@ const MonitorStats = (() => {
       const copy = make("span", "stats-recent-copy");
       copy.append(titleName(play.title, play.title_key, "strong"));
       if (play.subtitle) copy.append(make("span", "", play.subtitle));
-      const when = new Date(play.started_at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+      const when = new Date(play.started_at).toLocaleString("pl-PL", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
       copy.append(make("span", "stats-muted", [showPerson ? play.person : "", play.platform, when].filter(Boolean).join(" · ")));
       const meta = make("span", "stats-recent-meta");
-      meta.append(make("span", "stats-chip", play.active ? "Watching" : play.watched ? "Watched" : play.percent_complete != null ? `${Math.round(play.percent_complete)}%` : duration(play.watch_seconds)));
+      meta.append(make("span", "stats-chip", play.active ? "Ogląda" : play.watched ? "Obejrzane" : play.percent_complete != null ? `${Math.round(play.percent_complete)}%` : duration(play.watch_seconds)));
       if (play.method) meta.append(make("span", `stats-chip method-${play.method}`, METHOD_LABELS[play.method] || play.method));
       row.append(poster(play.poster_url, "stats-poster small"), copy, meta);
       list.append(row);
@@ -505,38 +511,38 @@ const MonitorStats = (() => {
     const cards = [];
     const points = data.plays_over_time || [];
     if (points.length) {
-      const plays = card("Plays over time");
-      plays.append(lineChart([{ label: "Plays", color: COLORS.series, value: point => point.plays }], points, data.bucket, value => String(value)));
+      const plays = card("Odtworzenia w czasie");
+      plays.append(lineChart([{ label: "Odtworzenia", color: COLORS.series, value: point => point.plays }], points, data.bucket, value => String(value)));
       cards.push(plays);
-      const watch = card("Watch time");
-      watch.append(lineChart([{ label: "Watch time", color: COLORS.series, value: point => point.watch_seconds / 3600 }], points, data.bucket, value => duration(value * 3600), "h"));
+      const watch = card("Czas oglądania");
+      watch.append(lineChart([{ label: "Czas oglądania", color: COLORS.series, value: point => point.watch_seconds / 3600 }], points, data.bucket, value => duration(value * 3600), "h"));
       cards.push(watch);
     }
     if (includeConcurrency && data.concurrent?.length) {
-      const concurrent = card("Concurrent streams");
+      const concurrent = card("Równoczesne strumienie");
       const legend = make("div", "stats-legend");
-      for (const [label, color] of [["Streams", COLORS.series], ["Transcodes", COLORS.transcode]]) {
+      for (const [label, color] of [["Strumienie", COLORS.series], ["Transkodowania", COLORS.transcode]]) {
         const item = make("span", "stats-legend-label");
         const swatch = make("span", "stats-swatch");
         swatch.style.background = color;
         item.append(swatch, document.createTextNode(label));
         legend.append(item);
       }
-      const peak = data.peak?.streams ? make("p", "stats-muted stats-peak", `Peak ${data.peak.streams} streams${data.peak.at ? `, ${new Date(data.peak.at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}` : ""} · peak ${data.peak.transcodes} transcodes`) : null;
+      const peak = data.peak?.streams ? make("p", "stats-muted stats-peak", `Szczyt: ${data.peak.streams} strumieni${data.peak.at ? `, ${new Date(data.peak.at).toLocaleString("pl-PL", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}` : ""} · szczyt transkodowań: ${data.peak.transcodes}`) : null;
       concurrent.append(legend, lineChart([
-        { label: "Streams", color: COLORS.series, value: point => point.streams },
-        { label: "Transcodes", color: COLORS.transcode, value: point => point.transcodes },
+        { label: "Strumienie", color: COLORS.series, value: point => point.streams },
+        { label: "Transkodowania", color: COLORS.transcode, value: point => point.transcodes },
       ], data.concurrent, data.bucket, value => String(value)));
       if (peak) concurrent.append(peak);
       cards.push(concurrent);
     }
-    const weekday = card("Plays by day");
+    const weekday = card("Odtworzenia według dnia");
     weekday.append(barChart(WEEKDAYS, data.by_weekday, 1, (index, value) => [WEEKDAYS[index], plural(value, "play")]));
-    const hours = card("Peak hours");
+    const hours = card("Godziny szczytu");
     hours.append(barChart([...Array(24).keys()].map(hourLabel), data.by_hour, 6, (index, value) => [hourLabel(index), plural(value, "play")]));
     cards.push(weekday, hours);
     if (data.by_weekday_hour?.some(row => row.some(Boolean))) {
-      const active = card("When users are active");
+      const active = card("Kiedy użytkownicy są aktywni");
       active.append(heatmap(data.by_weekday_hour));
       cards.push(active);
     }
@@ -560,10 +566,10 @@ const MonitorStats = (() => {
       return set;
     };
     if (!state.person && !state.title) {
-      bar.append(group("View", [["overview", "Overview"], ["users", "Users"], ["libraries", "Libraries"]], state.view, value => { state.view = value; load(); }));
+      bar.append(group("Widok", [["overview", "Przegląd"], ["users", "Użytkownicy"], ["libraries", "Biblioteki"]], state.view, value => { state.view = value; load(); }));
     }
     bar.append(
-      group("Period", RANGES, state.range, value => { state.range = value; load(); }),
+      group("Okres", RANGES, state.range, value => { state.range = value; load(); }),
     );
     return bar;
   }
@@ -604,8 +610,8 @@ const MonitorStats = (() => {
     const header = make("div", "stats-person-header stats-title-header");
     const back = make("button", "icon-button", "");
     back.type = "button";
-    back.setAttribute("aria-label", "Back");
-    back.title = "Back";
+    back.setAttribute("aria-label", "Wstecz");
+    back.title = "Wstecz";
     back.append(make("span", "ui-icon icon-back"));
     back.addEventListener("click", closeTitle);
     const copy = make("div", "stats-title-copy");
@@ -613,30 +619,30 @@ const MonitorStats = (() => {
       header.append(back);
       return header;
     }
-    copy.append(make("h3", "stats-person-name", data.title), make("span", "stats-muted", data.kind === "show" ? "Show" : "Movie"));
+    copy.append(make("h3", "stats-person-name", data.title), make("span", "stats-muted", data.kind === "show" ? "Serial" : "Film"));
     header.append(back, poster(data.poster_url, "stats-poster small"), copy);
     return header;
   }
 
   function viewerSummary(viewer, kind) {
     if (kind === "show") {
-      const parts = [viewer.completed ? plural(viewer.completed, "episode") + " watched" : "No episodes finished"];
-      if (viewer.last_episode) parts.push(`last ${viewer.last_episode}`);
+      const parts = [viewer.completed ? plural(viewer.completed, "episode") + " watched" : "Żaden odcinek nie został dokończony"];
+      if (viewer.last_episode) parts.push(`ostatni ${viewer.last_episode}`);
       return parts.join(" · ");
     }
-    if (viewer.completed > 1) return `Watched ${viewer.completed} times`;
-    if (viewer.completed === 1) return "Watched";
-    return viewer.progress != null ? `Stopped at ${Math.round(viewer.progress)}%` : `${duration(viewer.watch_seconds)} watched`;
+    if (viewer.completed > 1) return `Obejrzano ${viewer.completed} razy`;
+    if (viewer.completed === 1) return "Obejrzane";
+    return viewer.progress != null ? `Zatrzymano na ${Math.round(viewer.progress)}%` : `obejrzano ${duration(viewer.watch_seconds)}`;
   }
 
   function renderTitle(data) {
     const tiles = make("div", "stats-tiles");
-    for (const [label, value] of [["Plays", data.totals.plays.toLocaleString()], ["Watch time", duration(data.totals.watch_seconds)], ["Viewers", data.totals.viewers.toLocaleString()], ["Rewatches", data.totals.rewatches.toLocaleString()]]) {
+    for (const [label, value] of [["Odtworzenia", data.totals.plays.toLocaleString("pl-PL")], ["Czas oglądania", duration(data.totals.watch_seconds)], ["Widzowie", data.totals.viewers.toLocaleString("pl-PL")], ["Powtórki", data.totals.rewatches.toLocaleString("pl-PL")]]) {
       const tile = make("div", "stats-tile");
       tile.append(make("strong", "stats-tile-value", value), make("span", "stats-tile-label", label));
       tiles.append(tile);
     }
-    const viewers = card("Who watched");
+    const viewers = card("Kto oglądał");
     if (data.viewers?.length) {
       const list = make("ul", "stats-accounts");
       for (const viewer of data.viewers) {
@@ -645,35 +651,35 @@ const MonitorStats = (() => {
         const name = make("button", "stats-link strong", viewer.name);
         name.type = "button";
         name.addEventListener("click", () => openPerson(viewer.person_id));
-        // A movie's summary already says "Watched 2 times".
+        // A movie's summary already says "Obejrzano 2 razy".
         const rewatches = data.kind === "show" && viewer.rewatches ? ` · ${plural(viewer.rewatches, "rewatch")}` : "";
         copy.append(name, make("span", "stats-muted stats-wrap", `${viewerSummary(viewer, data.kind)}${rewatches} · ${plural(viewer.plays, "play")}`));
         row.append(copy, make("span", "stats-muted", relative(viewer.last_watched)));
         list.append(row);
       }
       viewers.append(list);
-    } else viewers.append(make("p", "stats-empty", "No known viewers in this period"));
+    } else viewers.append(make("p", "stats-empty", "Brak znanych widzów w tym okresie"));
     const content = [tiles, viewers];
     if (data.plays_over_time?.length) {
-      const plays = card("Plays over time");
-      plays.append(lineChart([{ label: "Plays", color: COLORS.series, value: point => point.plays }], data.plays_over_time, data.bucket, value => String(value)));
+      const plays = card("Odtworzenia w czasie");
+      plays.append(lineChart([{ label: "Odtworzenia", color: COLORS.series, value: point => point.plays }], data.plays_over_time, data.bucket, value => String(value)));
       content.push(plays);
     }
-    if (data.kind === "show") content.push(rankedBars("Most watched episodes", (data.episodes || []).map(episode => ({ name: episode.label, plays: episode.plays })), "play"));
-    content.push(methodCard(data.methods || {}), recentList("Plays", data.recent, true));
+    if (data.kind === "show") content.push(rankedBars("Najczęściej oglądane odcinki", (data.episodes || []).map(episode => ({ name: episode.label, plays: episode.plays })), "play"));
+    content.push(methodCard(data.methods || {}), recentList("Odtworzenia", data.recent, true));
     return content;
   }
 
   function renderOverview(data) {
     const content = [statTiles(data.totals, true), ...overTimeCards(data, true), ...qualityCards(data.quality, true)];
     content.push(
-      rankedBars("Top platforms", data.platforms, "play"),
-      topList("Most watched movies", data.top_movies, "plays", "Plays", openTitleItem),
-      topList("Most popular movies", data.popular_movies, "users", "Users", openTitleItem),
-      topList("Most watched shows", data.top_shows, "plays", "Plays", openTitleItem),
-      topList("Most popular shows", data.popular_shows, "users", "Users", openTitleItem),
-      topList("Most active users", (data.top_users || []).map(user => ({ ...user, title: user.name })), "plays", "Plays", user => openPerson(user.person_id), false),
-      recentList("Recently watched", data.recent, true),
+      rankedBars("Najpopularniejsze platformy", data.platforms, "play"),
+      topList("Najczęściej oglądane filmy", data.top_movies, "plays", "Odtworzenia", openTitleItem),
+      topList("Najpopularniejsze filmy", data.popular_movies, "users", "Użytkownicy", openTitleItem),
+      topList("Najczęściej oglądane seriale", data.top_shows, "plays", "Odtworzenia", openTitleItem),
+      topList("Najpopularniejsze seriale", data.popular_shows, "users", "Użytkownicy", openTitleItem),
+      topList("Najbardziej aktywni użytkownicy", (data.top_users || []).map(user => ({ ...user, title: user.name })), "plays", "Odtworzenia", user => openPerson(user.person_id), false),
+      recentList("Ostatnio oglądane", data.recent, true),
     );
     return content;
   }
@@ -683,9 +689,9 @@ const MonitorStats = (() => {
   }
 
   function recentlyAddedCard(titles) {
-    const node = card("Recently added");
+    const node = card("Ostatnio dodane");
     if (!titles?.length) {
-      node.append(make("p", "stats-empty", "Nothing added yet"));
+      node.append(make("p", "stats-empty", "Jeszcze nic nie dodano"));
       return node;
     }
     const strip = make("ul", "stats-added-strip");
@@ -696,7 +702,7 @@ const MonitorStats = (() => {
         body.type = "button";
         body.addEventListener("click", () => openTitle(title.key, "all"));
       }
-      const when = new Date(title.added_at).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+      const when = new Date(title.added_at).toLocaleDateString("pl-PL", { day: "numeric", month: "short" });
       body.append(poster(title.poster_url, "stats-poster"), make("strong", "", title.title), make("span", "stats-muted", title.subtitle || when));
       if (title.subtitle) body.append(make("span", "stats-muted", when));
       item.append(body);
@@ -711,14 +717,14 @@ const MonitorStats = (() => {
     const tv = library.episodes > 0 || library.type === "tv" || library.type === "series" || library.type === "shows";
     const figures = make("dl", "stats-figures");
     const rows = [
-      [tv ? "Shows" : "Movies", library.titles.toLocaleString()],
-      ...(tv ? [["Episodes", library.episodes.toLocaleString()]] : []),
-      ["Size", size(library.bytes)],
-      ["Added", tv ? plural(library.added_episodes, "episode") : plural(library.added_titles, tv ? "show" : "movie")],
-      ["Plays", library.plays.toLocaleString()],
-      ["Watch time", duration(library.watch_seconds)],
-      ["Viewers", library.viewers.toLocaleString()],
-      ["Never played", library.titles ? `${library.never_played.toLocaleString()} (${Math.round((library.never_played / library.titles) * 100)}%)` : "0"],
+      [tv ? "Seriale" : "Filmy", library.titles.toLocaleString("pl-PL")],
+      ...(tv ? [["Odcinki", library.episodes.toLocaleString("pl-PL")]] : []),
+      ["Rozmiar", size(library.bytes)],
+      ["Dodane", tv ? plural(library.added_episodes, "episode") : plural(library.added_titles, tv ? "show" : "movie")],
+      ["Odtworzenia", library.plays.toLocaleString("pl-PL")],
+      ["Czas oglądania", duration(library.watch_seconds)],
+      ["Widzowie", library.viewers.toLocaleString("pl-PL")],
+      ["Nigdy nieodtworzone", library.titles ? `${library.never_played.toLocaleString("pl-PL")} (${Math.round((library.never_played / library.titles) * 100)}%)` : "0"],
     ];
     for (const [label, value] of rows) {
       const figure = make("div", "stats-figure");
@@ -732,36 +738,36 @@ const MonitorStats = (() => {
   function renderLibraries(data) {
     const content = [];
     if (!data.libraries.length) {
-      const empty = card("Libraries");
+      const empty = card("Biblioteki");
       empty.append(make("p", "stats-empty", data.error
-        ? `Silo's catalog could not be read: ${data.error}`
-        : "Library stats come from Silo's catalog, which Siloscope reads every six hours. Nothing has been read yet."));
+        ? `Nie udało się odczytać katalogu Silo: ${data.error}`
+        : "Statystyki bibliotek pochodzą z katalogu Silo, który Siloscope odczytuje co sześć godzin. Jeszcze nic nie odczytano."));
       return [empty];
     }
     content.push(recentlyAddedCard(data.recently_added));
     if (data.added_over_time?.length) {
-      const added = card("Added over time");
-      added.append(lineChart([{ label: "Movies and episodes", color: COLORS.series, value: point => point.items.reduce((sum, count) => sum + count, 0) }],
+      const added = card("Dodawane w czasie");
+      added.append(lineChart([{ label: "Filmy i odcinki", color: COLORS.series, value: point => point.items.reduce((sum, count) => sum + count, 0) }],
         data.added_over_time, data.bucket, value => String(value)));
       content.push(added);
     }
     content.push(...data.libraries.map(libraryCard));
-    const unplayed = card("Never played, largest first");
+    const unplayed = card("Nigdy nieodtworzone, od największych");
     if (data.never_played?.length) {
       const list = make("ul", "stats-accounts");
       for (const title of data.never_played) {
         const row = make("li", "stats-account");
         const copy = make("span", "stats-recent-copy");
-        const added = `added ${new Date(title.added_at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}`;
+        const added = `dodano ${new Date(title.added_at).toLocaleDateString("pl-PL", { day: "numeric", month: "short", year: "numeric" })}`;
         copy.append(make("strong", "", title.title), make("span", "stats-muted", [title.library, added].filter(Boolean).join(" · ")));
         row.append(copy, make("span", "stats-muted", size(title.bytes)));
         list.append(row);
       }
       unplayed.append(list);
-    } else unplayed.append(make("p", "stats-empty", "Everything has been played at least once"));
+    } else unplayed.append(make("p", "stats-empty", "Wszystko zostało odtworzone co najmniej raz"));
     content.push(unplayed);
-    const updated = data.updated_at ? `Catalog read ${relative(Date.parse(data.updated_at))}.` : "";
-    content.push(make("p", "stats-muted stats-footnote", `${updated} Plays count when the title is in a Silo library, from either server. Never played covers all time.`.trim()));
+    const updated = data.updated_at ? `Katalog odczytano: ${relative(Date.parse(data.updated_at))}.` : "";
+    content.push(make("p", "stats-muted stats-footnote", `${updated} Liczą się odtworzenia tytułów z bibliotek Silo. „Nigdy nieodtworzone” obejmuje cały czas.`.trim()));
     return content;
   }
 
@@ -771,13 +777,13 @@ const MonitorStats = (() => {
     const search = document.createElement("input");
     search.type = "search";
     search.className = "stats-search";
-    search.placeholder = "Search users";
-    search.setAttribute("aria-label", "Search users");
+    search.placeholder = "Szukaj użytkowników";
+    search.setAttribute("aria-label", "Szukaj użytkowników");
     search.value = state.query;
     const sortSelect = document.createElement("select");
     sortSelect.className = "stats-sort";
-    sortSelect.setAttribute("aria-label", "Sort users");
-    for (const [value, label] of [["plays", "Most plays"], ["watch", "Most watch time"], ["active", "Last active"], ["name", "Name"]]) {
+    sortSelect.setAttribute("aria-label", "Sortuj użytkowników");
+    for (const [value, label] of [["plays", "Najwięcej odtworzeń"], ["watch", "Najdłużej oglądający"], ["active", "Ostatnia aktywność"], ["name", "Nazwa"]]) {
       const option = make("option", "", label);
       option.value = value;
       option.selected = value === state.sort;
@@ -812,12 +818,12 @@ const MonitorStats = (() => {
         row.append(button);
         list.append(row);
       }
-      if (!sorted.length) list.append(make("li", "stats-empty", "No users match"));
+      if (!sorted.length) list.append(make("li", "stats-empty", "Brak pasujących użytkowników"));
     };
     search.addEventListener("input", () => { state.query = search.value; draw(); });
     sortSelect.addEventListener("change", () => { state.sort = sortSelect.value; draw(); });
     draw();
-    const count = make("p", "stats-muted stats-user-count", `${users.length} user${users.length === 1 ? "" : "s"}`);
+    const count = make("p", "stats-muted stats-user-count", `${PL.count(users.length, ["użytkownik", "użytkownicy", "użytkowników"])}`);
     content.push(count, list);
     return content;
   }
@@ -826,8 +832,8 @@ const MonitorStats = (() => {
     const header = make("div", "stats-person-header");
     const back = make("button", "icon-button", "");
     back.type = "button";
-    back.setAttribute("aria-label", "Back to users");
-    back.title = "Back to users";
+    back.setAttribute("aria-label", "Wróć do użytkowników");
+    back.title = "Wróć do użytkowników";
     back.append(make("span", "ui-icon icon-back"));
     back.addEventListener("click", () => { stopRenaming(); state.person = null; state.view = "users"; load(); });
     if (state.renaming) {
@@ -835,7 +841,7 @@ const MonitorStats = (() => {
       header.append(back, renameForm(person));
       return header;
     }
-    const rename = make("button", "stats-text-button", "Rename");
+    const rename = make("button", "stats-text-button", "Zmień nazwę");
     rename.type = "button";
     rename.addEventListener("click", () => {
       state.renaming = true;
@@ -867,7 +873,7 @@ const MonitorStats = (() => {
     input.autocomplete = "off";
     input.spellcheck = false;
     input.setAttribute("enterkeyhint", "done");
-    input.setAttribute("aria-label", "Name shown for this person");
+    input.setAttribute("aria-label", "Nazwa wyświetlana dla tej osoby");
     input.disabled = state.renameSaving;
     input.addEventListener("input", () => { state.renameDraft = input.value; });
     input.addEventListener("keydown", event => {
@@ -878,11 +884,11 @@ const MonitorStats = (() => {
       }
     });
     const actions = make("div", "stats-rename-actions");
-    const cancel = make("button", "stats-text-button", "Cancel");
+    const cancel = make("button", "stats-text-button", "Anuluj");
     cancel.type = "button";
     cancel.disabled = state.renameSaving;
     cancel.addEventListener("click", () => { stopRenaming(); render(); });
-    const save = make("button", "stats-filter active", state.renameSaving ? "Saving…" : "Save");
+    const save = make("button", "stats-filter active", state.renameSaving ? "Zapisywanie…" : "Zapisz");
     save.type = "submit";
     save.disabled = state.renameSaving;
     actions.append(cancel, save);
@@ -897,7 +903,7 @@ const MonitorStats = (() => {
       event.preventDefault();
       const name = state.renameDraft.trim();
       if (!name || name.length > 100) {
-        state.renameError = "Name must be 1 to 100 characters.";
+        state.renameError = "Nazwa musi mieć od 1 do 100 znaków.";
         render();
         return;
       }
@@ -913,7 +919,7 @@ const MonitorStats = (() => {
       if (saved) stopRenaming();
       else {
         state.renameSaving = false;
-        state.renameError = state.notice || "The name could not be saved.";
+        state.renameError = state.notice || "Nie udało się zapisać nazwy.";
         state.notice = "";
         render();
       }
@@ -937,17 +943,17 @@ const MonitorStats = (() => {
     try {
       const response = await fetch("/api/people", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(10000) });
       const payload = await response.json();
-      if (!response.ok) throw new Error(payload?.error || "The change could not be saved");
+      if (!response.ok) throw new Error(payload?.error || "Nie udało się zapisać zmiany");
       state.people = payload;
       const target = followAccount
         ? payload.find(person => person.accounts.some(account => account.id === followAccountOrPerson))
         : payload.find(person => person.id === followAccountOrPerson);
-      state.notice = { link: "Accounts linked", unlink: "Account unlinked", rename: "Name saved" }[body.action];
+      state.notice = { link: "Połączono konta", unlink: "Odłączono konto", rename: "Zapisano nazwę" }[body.action];
       if (target) state.person = target.id;
       load();
       return true;
     } catch (error) {
-      state.notice = error.message || "The change could not be saved";
+      state.notice = error.message || "Nie udało się zapisać zmiany";
       render();
       return false;
     }
@@ -955,20 +961,20 @@ const MonitorStats = (() => {
 
   function renderPerson(data) {
     const person = data.person;
-    const accounts = card("Accounts");
+    const accounts = card("Konta");
     const accountList = make("ul", "stats-accounts");
     for (const account of person.accounts) {
       const row = make("li", "stats-account");
       const copy = make("span", "stats-recent-copy");
       copy.append(make("strong", "", `${account.display_name || account.username || account.external_id}`));
-      const details = [account.email, account.link_method === "manual" ? "Linked by hand" : ""].filter(Boolean).join(" · ");
+      const details = [account.email, account.link_method === "manual" ? "Połączone ręcznie" : ""].filter(Boolean).join(" · ");
       if (details) copy.append(make("span", "stats-muted", details));
       const side = make("span", "stats-account-side");
-      side.append(make("span", "stats-muted", `Last active ${relative(account.last_seen)}`));
+      side.append(make("span", "stats-muted", `Ostatnio aktywny: ${relative(account.last_seen)}`));
       if (person.accounts.length > 1) {
-        const unlink = make("button", "stats-text-button", "Unlink");
+        const unlink = make("button", "stats-text-button", "Odłącz");
         unlink.type = "button";
-        unlink.setAttribute("aria-label", `Unlink account ${account.display_name || account.username || account.external_id}`);
+        unlink.setAttribute("aria-label", `Odłącz konto ${account.display_name || account.username || account.external_id}`);
         // The rest of this person stays on this page; the unlinked account becomes its own person.
         const remaining = person.accounts.find(other => other.id !== account.id);
         unlink.addEventListener("click", () => changePeople({ action: "unlink", account_id: account.id }, remaining.id, true));
@@ -986,8 +992,8 @@ const MonitorStats = (() => {
       const form = make("div", "stats-link-form");
       const select = document.createElement("select");
       select.className = "stats-sort";
-      select.setAttribute("aria-label", "Account to link to this person");
-      const placeholder = make("option", "", "Link another account…");
+      select.setAttribute("aria-label", "Konto do połączenia z tą osobą");
+      const placeholder = make("option", "", "Połącz inne konto…");
       placeholder.value = "";
       select.append(placeholder);
       for (const { person: other, account } of candidates) {
@@ -995,7 +1001,7 @@ const MonitorStats = (() => {
         option.value = String(account.id);
         select.append(option);
       }
-      const link = make("button", "stats-filter", "Link");
+      const link = make("button", "stats-filter", "Połącz");
       link.type = "button";
       link.disabled = true;
       select.addEventListener("change", () => { link.disabled = !select.value; });
@@ -1007,7 +1013,7 @@ const MonitorStats = (() => {
       accounts.append(form);
     }
     if (state.notice) accounts.append(make("p", "stats-muted stats-notice", state.notice));
-    const devices = card("Devices");
+    const devices = card("Urządzenia");
     if (data.devices?.length) {
       const list = make("ul", "stats-accounts");
       for (const device of data.devices) {
@@ -1018,8 +1024,8 @@ const MonitorStats = (() => {
         list.append(row);
       }
       devices.append(list);
-    } else devices.append(make("p", "stats-empty", "No devices in this period"));
-    const addresses = card("IP addresses");
+    } else devices.append(make("p", "stats-empty", "Brak urządzeń w tym okresie"));
+    const addresses = card("Adresy IP");
     if (data.addresses?.length) {
       const list = make("ul", "stats-accounts");
       for (const address of data.addresses) {
@@ -1030,18 +1036,18 @@ const MonitorStats = (() => {
         list.append(row);
       }
       addresses.append(list);
-    } else addresses.append(make("p", "stats-empty", "No addresses in this period"));
+    } else addresses.append(make("p", "stats-empty", "Brak adresów w tym okresie"));
     return [
       statTiles(data.totals, false),
       accounts,
       ...overTimeCards(data, false),
       ...qualityCards(data.quality, false),
-      rankedBars("Platforms", data.platforms, "play"),
-      topList("Most watched shows", data.top_shows, "plays", "Plays", openTitleItem),
-      topList("Most watched movies", data.top_movies, "plays", "Plays", openTitleItem),
+      rankedBars("Platformy", data.platforms, "play"),
+      topList("Najczęściej oglądane seriale", data.top_shows, "plays", "Odtworzenia", openTitleItem),
+      topList("Najczęściej oglądane filmy", data.top_movies, "plays", "Odtworzenia", openTitleItem),
       devices,
       addresses,
-      recentList("Recent plays", data.recent, false),
+      recentList("Ostatnie odtworzenia", data.recent, false),
     ];
   }
 
@@ -1051,8 +1057,8 @@ const MonitorStats = (() => {
     else if (state.person && state.data?.person) content.push(personHeader(state.data.person));
     content.push(filters());
     if (state.error) content.push(make("p", "inline-message", state.error));
-    else if (state.title) content.push(...(state.titleData ? renderTitle(state.titleData) : [make("p", "stats-muted", "Loading…")]));
-    else if (state.loading && !state.data && !state.users && !state.libraries) content.push(make("p", "stats-muted", "Loading stats…"));
+    else if (state.title) content.push(...(state.titleData ? renderTitle(state.titleData) : [make("p", "stats-muted", "Ładowanie…")]));
+    else if (state.loading && !state.data && !state.users && !state.libraries) content.push(make("p", "stats-muted", "Ładowanie statystyk…"));
     else if (state.person && state.data?.person) content.push(...renderPerson(state.data));
     else if (state.view === "users" && state.users) content.push(...renderUsers(state.users));
     else if (state.view === "libraries" && state.libraries) content.push(...renderLibraries(state.libraries));
@@ -1074,7 +1080,7 @@ const MonitorStats = (() => {
         if (response.status === 404) {
           if (id !== request) return;
           state.titleData = null;
-          state.error = "No plays of this title in this period.";
+          state.error = "Brak odtworzeń tego tytułu w tym okresie.";
           state.loading = false;
           render();
           return;
@@ -1109,7 +1115,7 @@ const MonitorStats = (() => {
       }
     } catch {
       if (id !== request) return;
-      state.error = "Stats are unavailable. Check that history storage is configured.";
+      state.error = "Statystyki są niedostępne. Sprawdź, czy zapisywanie historii jest skonfigurowane.";
     }
     state.loading = false;
     render();

@@ -42,27 +42,27 @@ type connectionField struct {
 }
 
 var connectionFields = []connectionField{
-	{Key: "SILO_URL", Group: "Silo", Label: "Silo address", Kind: "url", Placeholder: "http://silo:8080", Help: "Reachable from the Siloscope container, without /api/v2.", Required: true, Setup: true},
-	{Key: "SILO_API_KEY", Group: "Silo", Label: "Administrator API key", Kind: "secret", Help: "An unscoped key owned by an enabled Silo administrator.", Required: true, Setup: true},
-	{Key: "SILO_MONITOR_API_KEY", Group: "Silo", Label: "Monitoring API key", Kind: "secret", Help: "Optional key with only admin:monitor:read. Records history from live events instead of polling.", Setup: true},
-	{Key: "IGNORE_USERS", Group: "Silo", Label: "Ignored usernames", Kind: "text", Placeholder: "alex, bob", Help: "Comma-separated. Their playback is left out of Playing, history and stats."},
-	{Key: "AUTH_MODE", Group: "Sign-in", Label: "Sign-in", Kind: "select", Options: []string{"silo", "none"}, Help: "silo: sign in with a Silo administrator account. none: only behind an authenticating proxy.", Setup: true},
-	{Key: "TRUSTED_PROXIES", Group: "Sign-in", Label: "Trusted proxies", Kind: "text", Placeholder: "127.0.0.0/8,::1/128", Help: "Addresses whose X-Forwarded-For and X-Forwarded-Host are believed."},
-	{Key: "SMTP_HOST", Group: "Email", Label: "SMTP server", Kind: "text", Placeholder: "smtp.example.com"},
-	{Key: "SMTP_PORT", Group: "Email", Label: "SMTP port", Kind: "number", Placeholder: "587", Help: "587 uses STARTTLS, 465 uses TLS."},
-	{Key: "SMTP_USERNAME", Group: "Email", Label: "SMTP username", Kind: "text"},
-	{Key: "SMTP_PASSWORD", Group: "Email", Label: "SMTP password", Kind: "secret"},
-	{Key: "SMTP_FROM", Group: "Email", Label: "From", Kind: "text", Placeholder: "Silo <silo@example.com>"},
-	{Key: "PUSH_CONTACT", Group: "Push notifications", Label: "Sender contact", Kind: "text", Placeholder: "mailto:you@example.com", Help: "A mailto: address or HTTPS URL push services can reach you at. Push needs HTTPS."},
-	{Key: "IFD_URL", Group: "InfiniDysk", Label: "InfiniDysk address", Kind: "url", Placeholder: "http://infinidysk:3000", Help: "InfiniDysk 2.x only."},
-	{Key: "IFD_API_KEY", Group: "InfiniDysk", Label: "Admin API key", Kind: "secret"},
-	{Key: "LIBRARY_ENABLED", Group: "Library", Label: "Show Library", Kind: "bool", Help: "Search and replace media through Sonarr and Radarr."},
-	{Key: "SONARR_URL", Group: "Library", Label: "Sonarr address", Kind: "url", Placeholder: "http://sonarr:8989"},
-	{Key: "SONARR_API_KEY", Group: "Library", Label: "Sonarr API key", Kind: "secret"},
-	{Key: "RADARR_URL", Group: "Library", Label: "Radarr address", Kind: "url", Placeholder: "http://radarr:7878"},
-	{Key: "RADARR_API_KEY", Group: "Library", Label: "Radarr API key", Kind: "secret"},
-	{Key: "ARR_REPLACEMENTS_ENABLED", Group: "Library", Label: "Allow replacing files", Kind: "bool", Help: "Lets Library delete a file and search for a replacement."},
-	{Key: "METRICS_RETENTION_DAYS", Group: "History", Label: "Resource history (days)", Kind: "number", Placeholder: "90", Help: "How long hourly CPU, memory, network and node history is kept (7 to 3650)."},
+	{Key: "SILO_URL", Group: "Silo", Label: "Adres Silo", Kind: "url", Placeholder: "http://silo:8080", Help: "Osiągalny z kontenera Siloscope, bez /api/v2.", Required: true, Setup: true},
+	{Key: "SILO_API_KEY", Group: "Silo", Label: "Klucz API administratora", Kind: "secret", Help: "Klucz bez ograniczeń zakresu, należący do aktywnego administratora Silo.", Required: true, Setup: true},
+	{Key: "SILO_MONITOR_API_KEY", Group: "Silo", Label: "Klucz API monitorowania", Kind: "secret", Help: "Opcjonalny klucz tylko z admin:monitor:read. Historia jest wtedy zapisywana z wydarzeń na żywo zamiast odpytywania.", Setup: true},
+	{Key: "IGNORE_USERS", Group: "Silo", Label: "Ignorowani użytkownicy", Kind: "text", Placeholder: "alex, bob", Help: "Oddzieleni przecinkami. Ich odtwarzanie jest pomijane w Odtwarzaniu, historii i statystykach."},
+	{Key: "AUTH_MODE", Group: "Logowanie", Label: "Logowanie", Kind: "select", Options: []string{"silo", "none"}, Help: "silo: logowanie kontem administratora Silo. none: tylko za proxy, które samo uwierzytelnia.", Setup: true},
+	{Key: "TRUSTED_PROXIES", Group: "Logowanie", Label: "Zaufane proxy", Kind: "text", Placeholder: "127.0.0.0/8,::1/128", Help: "Adresy, którym wierzy się w nagłówkach X-Forwarded-For i X-Forwarded-Host."},
+	{Key: "SMTP_HOST", Group: "E-mail", Label: "Serwer SMTP", Kind: "text", Placeholder: "smtp.example.com"},
+	{Key: "SMTP_PORT", Group: "E-mail", Label: "Port SMTP", Kind: "number", Placeholder: "587", Help: "587 używa STARTTLS, 465 używa TLS."},
+	{Key: "SMTP_USERNAME", Group: "E-mail", Label: "Użytkownik SMTP", Kind: "text"},
+	{Key: "SMTP_PASSWORD", Group: "E-mail", Label: "Hasło SMTP", Kind: "secret"},
+	{Key: "SMTP_FROM", Group: "E-mail", Label: "Nadawca", Kind: "text", Placeholder: "Silo <silo@example.com>"},
+	{Key: "PUSH_CONTACT", Group: "Powiadomienia push", Label: "Kontakt nadawcy", Kind: "text", Placeholder: "mailto:you@example.com", Help: "Adres mailto: albo URL HTTPS, pod którym usługi push mogą się z tobą skontaktować. Push wymaga HTTPS."},
+	{Key: "IFD_URL", Group: "InfiniDysk", Label: "Adres InfiniDysk", Kind: "url", Placeholder: "http://infinidysk:3000", Help: "Tylko InfiniDysk 2.x."},
+	{Key: "IFD_API_KEY", Group: "InfiniDysk", Label: "Klucz API administratora", Kind: "secret"},
+	{Key: "LIBRARY_ENABLED", Group: "Biblioteka", Label: "Pokaż Bibliotekę", Kind: "bool", Help: "Wyszukiwanie i podmiana plików przez Sonarr i Radarr."},
+	{Key: "SONARR_URL", Group: "Biblioteka", Label: "Adres Sonarr", Kind: "url", Placeholder: "http://sonarr:8989"},
+	{Key: "SONARR_API_KEY", Group: "Biblioteka", Label: "Klucz API Sonarr", Kind: "secret"},
+	{Key: "RADARR_URL", Group: "Biblioteka", Label: "Adres Radarr", Kind: "url", Placeholder: "http://radarr:7878"},
+	{Key: "RADARR_API_KEY", Group: "Biblioteka", Label: "Klucz API Radarr", Kind: "secret"},
+	{Key: "ARR_REPLACEMENTS_ENABLED", Group: "Biblioteka", Label: "Zezwól na podmianę plików", Kind: "bool", Help: "Pozwala Bibliotece usunąć plik i wyszukać zamiennik."},
+	{Key: "METRICS_RETENTION_DAYS", Group: "Historia", Label: "Historia zasobów (dni)", Kind: "number", Placeholder: "90", Help: "Jak długo trzymać godzinową historię CPU, pamięci, sieci i węzłów (od 7 do 3650)."},
 }
 
 func findConnectionField(key string) (connectionField, bool) {
@@ -320,7 +320,7 @@ type connectionsRequest struct {
 func decodeConnections(w http.ResponseWriter, r *http.Request) (*connectionsRequest, bool) {
 	var body connectionsRequest
 	if err := json.NewDecoder(io.LimitReader(r.Body, 256<<10)).Decode(&body); err != nil || body.Values == nil {
-		writeJSONError(w, http.StatusBadRequest, "Invalid settings")
+		writeJSONError(w, http.StatusBadRequest, "Nieprawidłowe ustawienia")
 		return nil, false
 	}
 	return &body, true
@@ -347,7 +347,7 @@ func (state *connectionState) applyConnections(w http.ResponseWriter, r *http.Re
 	}
 	if err := state.save(r.Context(), values); err != nil {
 		log.Printf("connection settings: %v", err)
-		writeJSONError(w, http.StatusInternalServerError, "Settings could not be saved")
+		writeJSONError(w, http.StatusInternalServerError, "Nie udało się zapisać ustawień")
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"restarting": true})
@@ -356,7 +356,7 @@ func (state *connectionState) applyConnections(w http.ResponseWriter, r *http.Re
 
 func (a *application) connectionsJSON(w http.ResponseWriter, r *http.Request) {
 	if a.connections == nil || a.connections.store == nil {
-		writeJSONError(w, http.StatusServiceUnavailable, "Connection settings need DATABASE_PATH")
+		writeJSONError(w, http.StatusServiceUnavailable, "Ustawienia połączeń wymagają DATABASE_PATH")
 		return
 	}
 	switch r.Method {
@@ -375,7 +375,7 @@ func (a *application) connectionsJSON(w http.ResponseWriter, r *http.Request) {
 // Siloscope, so the variables can then be removed from the container.
 func (a *application) adoptConnections(w http.ResponseWriter, r *http.Request) {
 	if a.connections == nil || a.connections.store == nil {
-		writeJSONError(w, http.StatusServiceUnavailable, "Connection settings need DATABASE_PATH")
+		writeJSONError(w, http.StatusServiceUnavailable, "Ustawienia połączeń wymagają DATABASE_PATH")
 		return
 	}
 	values := map[string]string{}
@@ -384,7 +384,7 @@ func (a *application) adoptConnections(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := a.connections.save(r.Context(), values); err != nil {
 		log.Printf("connection settings: %v", err)
-		writeJSONError(w, http.StatusInternalServerError, "Settings could not be saved")
+		writeJSONError(w, http.StatusInternalServerError, "Nie udało się zapisać ustawień")
 		return
 	}
 	for key, value := range values {
@@ -425,7 +425,7 @@ func runSetup(state *connectionState, address, problem string) {
 		attempts.Lock()
 		if failures >= 20 {
 			attempts.Unlock()
-			writeJSONError(w, http.StatusTooManyRequests, "Too many wrong codes; restart the container for a new one")
+			writeJSONError(w, http.StatusTooManyRequests, "Zbyt wiele błędnych kodów; zrestartuj kontener, aby dostać nowy")
 			return
 		}
 		normalize := func(value string) string {
@@ -434,13 +434,13 @@ func runSetup(state *connectionState, address, problem string) {
 		if normalize(body.Code) != normalize(code) {
 			failures++
 			attempts.Unlock()
-			writeJSONError(w, http.StatusForbidden, "Wrong setup code; find it in the container log")
+			writeJSONError(w, http.StatusForbidden, "Błędny kod konfiguracji; znajdziesz go w logu kontenera")
 			return
 		}
 		attempts.Unlock()
 		for key := range body.Values {
 			if field, known := findConnectionField(key); !known || !field.Setup {
-				writeJSONError(w, http.StatusBadRequest, "Invalid settings")
+				writeJSONError(w, http.StatusBadRequest, "Nieprawidłowe ustawienia")
 				return
 			}
 		}
@@ -453,7 +453,7 @@ func runSetup(state *connectionState, address, problem string) {
 			return
 		}
 		if strings.HasPrefix(r.URL.Path, "/api/") {
-			writeJSONError(w, http.StatusServiceUnavailable, "Siloscope is not configured yet")
+			writeJSONError(w, http.StatusServiceUnavailable, "Siloscope nie jest jeszcze skonfigurowany")
 			return
 		}
 		files.ServeHTTP(w, r)

@@ -249,18 +249,18 @@ var metricRanges = map[string]metricRange{
 
 func (a *application) metricsJSON(w http.ResponseWriter, r *http.Request) {
 	if a.metrics == nil {
-		writeJSONError(w, http.StatusServiceUnavailable, "Resource history needs DATABASE_PATH")
+		writeJSONError(w, http.StatusServiceUnavailable, "Historia zasobów wymaga DATABASE_PATH")
 		return
 	}
 	name := r.URL.Query().Get("range")
 	selected, ok := metricRanges[name]
 	if !ok {
-		writeJSONError(w, http.StatusBadRequest, "range must be one of 1h, 6h, 24h, 7d, 30d or 90d")
+		writeJSONError(w, http.StatusBadRequest, "zakres musi być jednym z: 1h, 6h, 24h, 7d, 30d, 90d")
 		return
 	}
 	source := r.URL.Query().Get("source")
 	if source != metricHostSource && (!strings.HasPrefix(source, metricNodeSourcePrefx) || len(source) == len(metricNodeSourcePrefx) || len(source) > 128) {
-		writeJSONError(w, http.StatusBadRequest, "source must be host or node:<id>")
+		writeJSONError(w, http.StatusBadRequest, "źródło musi być host albo node:<id>")
 		return
 	}
 	now := time.Now()
@@ -268,7 +268,7 @@ func (a *application) metricsJSON(w http.ResponseWriter, r *http.Request) {
 	series, err := a.store.metricSeries(r.Context(), source, from, now, selected.step, now)
 	if err != nil {
 		log.Printf("metric history: %v", err)
-		writeJSONError(w, http.StatusInternalServerError, "Resource history could not be read")
+		writeJSONError(w, http.StatusInternalServerError, "Nie udało się odczytać historii zasobów")
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")

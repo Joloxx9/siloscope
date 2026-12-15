@@ -11,7 +11,7 @@ const HISTORY_WINDOW_MS = 5 * 60_000;
 const MAX_POINTS = Math.ceil(HISTORY_WINDOW_MS / RESOURCE_POLL_INTERVAL_MS) + 1;
 const SVG_NS = "http://www.w3.org/2000/svg";
 const CHART_RANGES = [
-  ["live", "Live", 0],
+  ["live", "Na żywo", 0],
   ["1h", "1h", 60 * 60_000],
   ["24h", "24h", 24 * 60 * 60_000],
   ["7d", "7d", 7 * 24 * 60 * 60_000],
@@ -133,7 +133,7 @@ function redrawCharts() {
 }
 
 function formatUpdatedTime(date) {
-  return `Updated ${new Intl.DateTimeFormat(undefined, {
+  return `Zaktualizowano ${new Intl.DateTimeFormat("pl-PL", {
     hour: "numeric",
     minute: "2-digit",
     second: "2-digit",
@@ -263,9 +263,9 @@ function appendChartFill(svg, paths, color, key) {
 }
 
 function historyLabel(duration) {
-  if (duration >= HISTORY_WINDOW_MS) return "5m ago";
-  if (duration < 60_000) return `${Math.max(1, Math.round(duration / 1000))}s ago`;
-  return `${Math.max(1, Math.round(duration / 60_000))}m ago`;
+  if (duration >= HISTORY_WINDOW_MS) return "5 min temu";
+  if (duration < 60_000) return `${Math.max(1, Math.round(duration / 1000))} s temu`;
+  return `${Math.max(1, Math.round(duration / 60_000))} min temu`;
 }
 
 function chartSeries(key) {
@@ -282,20 +282,20 @@ function chartWindow(points) {
   const now = Date.now();
   if (state.range !== "live") {
     const hasData = points.some((point) => point.value !== null || point.download != null || point.upload != null);
-    return { now, start: now - rangeSpan(), label: hasData ? `${state.range} ago` : "No history yet", hasData };
+    return { now, start: now - rangeSpan(), label: hasData ? `${state.range} temu` : "Brak historii", hasData };
   }
   const firstSample = points.find((point) => point.t >= now - HISTORY_WINDOW_MS);
   const collectedDuration = firstSample ? Math.min(state.chartMinutes * 60_000, Math.max(0, now - firstSample.t)) : 0;
   const displayDuration = Math.max(RESOURCE_POLL_INTERVAL_MS, collectedDuration);
-  return { now, start: now - displayDuration, label: firstSample ? historyLabel(collectedDuration) : "Starting now", hasData: !!firstSample };
+  return { now, start: now - displayDuration, label: firstSample ? historyLabel(collectedDuration) : "Rozpoczęte teraz", hasData: !!firstSample };
 }
 
 function rangeDescription() {
-  return state.range === "live" ? `the last ${state.chartMinutes} minutes` : `the last ${state.range}`;
+  return state.range === "live" ? `ostatnich ${state.chartMinutes} min` : `ostatnich ${state.range}`;
 }
 
 function renderChart(svg, points, color, rangeLabel) {
-  svg.setAttribute("aria-label", `${svg === elements.cpuChart ? "CPU" : "Memory"} usage over ${rangeDescription()}`);
+  svg.setAttribute("aria-label", `Użycie ${svg === elements.cpuChart ? "CPU" : "pamięci"} w okresie: ${rangeDescription()}`);
   svg.replaceChildren();
   for (const value of [0, 25, 50, 75, 100]) {
     const y = 170 - (value / 100) * 170;
@@ -337,7 +337,7 @@ function renderChart(svg, points, color, rangeLabel) {
 
 function renderNetworkChart() {
   const svg = elements.networkChart;
-  svg.setAttribute("aria-label", `System download and upload bandwidth over ${rangeDescription()}`);
+  svg.setAttribute("aria-label", `Przepustowość pobierania i wysyłania systemu w okresie: ${rangeDescription()}`);
   svg.replaceChildren();
   for (const value of [0, 25, 50, 75, 100]) {
     const y = 170 - (value / 100) * 170;
@@ -377,9 +377,9 @@ function formatSampleTime(timestamp) {
     const options = rangeSpan() > 24 * 60 * 60_000
       ? { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }
       : { hour: "numeric", minute: "2-digit" };
-    return new Intl.DateTimeFormat(undefined, options).format(new Date(timestamp));
+    return new Intl.DateTimeFormat("pl-PL", options).format(new Date(timestamp));
   }
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat("pl-PL", {
     hour: "numeric",
     minute: "2-digit",
     second: "2-digit",
@@ -423,7 +423,7 @@ function updateScrub(svg, clientX) {
     }
     elements.downloadValue.textContent = formatBandwidth(sample.download);
     elements.uploadValue.textContent = formatBandwidth(sample.upload);
-    elements.networkDetail.textContent = `At ${formatSampleTime(sample.t)}`;
+    elements.networkDetail.textContent = `O ${formatSampleTime(sample.t)}`;
     svg.classList.add("is-scrubbing");
     return;
   }
@@ -443,7 +443,7 @@ function updateScrub(svg, clientX) {
     }),
   );
   view.valueElement.textContent = `${Math.round(sample.value)}%`;
-  view.detailElement.textContent = `At ${formatSampleTime(sample.t)}`;
+  view.detailElement.textContent = `O ${formatSampleTime(sample.t)}`;
   svg.classList.add("is-scrubbing");
 }
 
@@ -476,7 +476,7 @@ function setupNetworkChartScrubbing() {
     clientX: null,
     liveDownload: "--",
     liveUpload: "--",
-    liveDetail: "System bandwidth",
+    liveDetail: "Przepustowość systemu",
   };
   chartViews.set(svg, view);
 
@@ -610,7 +610,7 @@ function showDisks(disks) {
     ? disks.filter((disk) => !disk.unavailable && Number.isFinite(disk.total_gb) && disk.total_gb > 0 && Number.isFinite(disk.used_gb) && disk.used_gb >= 0 && disk.used_gb <= disk.total_gb)
     : [];
   if (available.length === 0) {
-    elements.diskList.append(elementWithClass("p", "disk-empty", "Disk metrics unavailable"));
+    elements.diskList.append(elementWithClass("p", "disk-empty", "Metryki dysków niedostępne"));
     return;
   }
 
@@ -639,15 +639,15 @@ function showDisks(disks) {
       // Silo's scanner and its disk sampler): every library lives on it.
       if (libraries.length === 0 && mediaGroups.length === 1) libraries = libraryUsage;
     }
-    let label = "System disk";
+    let label = "Dysk systemowy";
     if (!disk.scratch) {
       const names = libraries.map((library) => library.name).filter(Boolean);
       const folders = [...new Set(paths.map((path) => String(path).replace(/\/+$/, "").split("/").pop()).filter(Boolean))];
       label = names.length > 0 && names.length <= 3 ? names.join(" + ")
-        : names.length > 3 ? "Media storage"
+        : names.length > 3 ? "Dyski z mediami"
         : folders.length > 0 ? folders.join(" + ")
-        : group.disks.length > 1 ? "Media storage"
-        : humanize(disk.role || "Media disk");
+        : group.disks.length > 1 ? "Dyski z mediami"
+        : humanize(disk.role || "Dysk z mediami");
     }
     const row = elementWithClass("div", `disk-row${disk.scratch ? "" : " media-disk"}`);
     const summary = elementWithClass("div", "disk-summary");
@@ -663,20 +663,20 @@ function showDisks(disks) {
     summary.append(
       name,
       track,
-      elementWithClass("span", "disk-value", `${Math.round(percent)}% used · ${usedSize.value} ${usedSize.unit} of ${totalSize.value} ${totalSize.unit}${disk.stale ? " · Stale" : ""}`),
+      elementWithClass("span", "disk-value", `zajęte ${Math.round(percent)}% · ${usedSize.value} ${usedSize.unit} z ${totalSize.value} ${totalSize.unit}${disk.stale ? " · nieaktualne" : ""}`),
     );
     if (libraries.length > 0) {
       const list = elementWithClass("ul", "disk-libraries", "");
-      list.setAttribute("aria-label", "Library sizes");
+      list.setAttribute("aria-label", "Rozmiary bibliotek");
       for (const library of libraries) {
         const item = elementWithClass("li", "disk-library", "");
         const share = total > 0 ? Math.min(100, (Number(library.bytes) / 1024 ** 3 / total) * 100) : 0;
         const bar = elementWithClass("span", "disk-library-bar", "");
         bar.style.setProperty("--share", `${share}%`);
         item.append(
-          elementWithClass("span", "disk-library-name", library.name || "Library"),
+          elementWithClass("span", "disk-library-name", library.name || "Biblioteka"),
           bar,
-          elementWithClass("span", "disk-library-size", `${formatBytes(library.bytes)} · ${Number(library.files).toLocaleString()} files`),
+          elementWithClass("span", "disk-library-size", `${formatBytes(library.bytes)} · ${PL.count(Number(library.files).toLocaleString("pl-PL"), ["plik", "pliki", "plików"])}`),
         );
         list.append(item);
       }
@@ -689,7 +689,7 @@ function showDisks(disks) {
       elementWithClass("strong", "disk-free-number", freeSize.value),
       elementWithClass("span", "disk-free-unit", freeSize.unit),
     );
-    free.setAttribute("aria-label", `${freeSize.value} ${freeSize.unit} free${disk.stale ? ", stale data" : ""}`);
+    free.setAttribute("aria-label", `wolne ${freeSize.value} ${freeSize.unit}${disk.stale ? ", dane nieaktualne" : ""}`);
     free.append(amount, elementWithClass("span", "disk-free-label", "free"));
     row.append(summary, free);
     elements.diskList.append(row);
@@ -700,9 +700,9 @@ function showResourceSample(payload, hostCPU = null) {
   const system = payload?.system;
   if (!payload?.available || !system) {
     elements.resourceMessage.hidden = false;
-    elements.resourceMessage.textContent = "Resource sampling is unavailable on this Silo host.";
-    elements.cpuDetail.textContent = "Unavailable";
-    elements.ramDetail.textContent = "Unavailable";
+    elements.resourceMessage.textContent = "Pomiar zasobów jest niedostępny na tym hoście Silo.";
+    elements.cpuDetail.textContent = "Niedostępne";
+    elements.ramDetail.textContent = "Niedostępne";
     return;
   }
 
@@ -718,17 +718,17 @@ function showResourceSample(payload, hostCPU = null) {
 
   const cpuValue = cpu === null ? "--%" : `${Math.round(cpu)}%`;
   const hostLoadDetail = Number.isFinite(hostCPU?.load1) && hostCPU.load1 >= 0
-    ? `load ${hostCPU.load1.toFixed(2)}`
+    ? `obciążenie ${hostCPU.load1.toFixed(2)}`
     : "load unavailable";
   const cpuDetail = hostCPU
-    ? (hostCPU.cores > 0 ? `${hostCPU.cores} cores · ${hostLoadDetail}` : hostLoadDetail)
+    ? (hostCPU.cores > 0 ? `rdzenie: ${hostCPU.cores} · ${hostLoadDetail}` : hostLoadDetail)
     : Number.isFinite(system.cores)
-    ? `${system.cores} cores · load ${Number(system.load1 || 0).toFixed(2)}`
-    : "Aggregate usage";
+    ? `rdzenie: ${system.cores} · obciążenie ${Number(system.load1 || 0).toFixed(2)}`
+    : "Łączne użycie";
   const ramValue = memory === null ? "--%" : `${Math.round(memory)}%`;
   const ramDetail = total > 0
-    ? `${formatMegabytes(used)} of ${formatMegabytes(total)}`
-    : "Capacity unavailable";
+    ? `${formatMegabytes(used)} z ${formatMegabytes(total)}`
+    : "Pojemność niedostępna";
   setLiveReadout(elements.cpuChart, cpuValue, cpuDetail);
   setLiveReadout(elements.ramChart, ramValue, ramDetail);
   showDisks(system.disks);
@@ -755,13 +755,13 @@ function elementWithClass(tag, className, text) {
 function humanize(value) {
   const normalized = String(value || "").trim().toLowerCase();
   const knownLabels = {
-    audio: "Audio Transcode",
-    direct: "Direct Play",
-    direct_play: "Direct Play",
+    audio: "Transkodowanie audio",
+    direct: "Odtwarzanie bezpośrednie",
+    direct_play: "Odtwarzanie bezpośrednie",
     hls: "HLS",
     remux: "Remux",
-    transcode: "Transcode",
-    unknown: "Unknown",
+    transcode: "Transkodowanie",
+    unknown: "Nieznany",
   };
   if (knownLabels[normalized]) return knownLabels[normalized];
   return normalized
@@ -774,7 +774,7 @@ function sessionTitle(session) {
   if (isEpisode) {
     return session.series_name;
   }
-  return session.media_title || "Unknown title";
+  return session.media_title || "Nieznany tytuł";
 }
 
 function sessionSubtitle(session) {
@@ -788,12 +788,12 @@ function sessionSubtitle(session) {
 
 function relativeTime(value) {
   const timestamp = Date.parse(value);
-  if (!Number.isFinite(timestamp)) return "Live";
+  if (!Number.isFinite(timestamp)) return "Na żywo";
   const minutes = Math.max(0, Math.floor((Date.now() - timestamp) / 60_000));
-  if (minutes < 1) return "Just now";
-  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 1) return "Przed chwilą";
+  if (minutes < 60) return `${minutes} min temu`;
   const hours = Math.floor(minutes / 60);
-  return `${hours}h ago`;
+  return `${hours} godz. temu`;
 }
 
 function resolutionLabel(value) {
@@ -833,7 +833,7 @@ function playbackDetails(session) {
   const sourceAudio = audioLabel(session.source_audio_codec, session.source_audio_profile);
   const targetAudio = audioLabel(session.target_audio_codec);
   const changed = (source, target) => source && target && source !== target ? `${source} → ${target}` : target || source;
-  const toneMap = ({ software: "SW Tone Map", hardware: "HW Tone Map" })[session.tone_map_mode] || "";
+  const toneMap = ({ software: "Mapowanie tonów SW", hardware: "Mapowanie tonów HW" })[session.tone_map_mode] || "";
   return { resolution: changed(sourceResolution, targetResolution), audio: changed(sourceAudio, targetAudio), toneMap };
 }
 
@@ -871,13 +871,13 @@ function playbackTarget(session) {
 
 function updatePlaybackSelection() {
   elements.sessions.classList.toggle("selection-mode", playbackSelectionMode);
-  const selectionLabel = playbackSelectionMode ? "Cancel selection" : "Select sessions to terminate";
+  const selectionLabel = playbackSelectionMode ? "Anuluj zaznaczanie" : "Zaznacz sesje do zatrzymania";
   selectionToggle.setAttribute("aria-label", selectionLabel);
   selectionToggle.title = selectionLabel;
   selectionToggle.setAttribute("aria-pressed", String(playbackSelectionMode));
   selectionToggle.disabled = playbackBatchPending;
   terminateSelected.hidden = !playbackSelectionMode;
-  terminateSelected.textContent = playbackBatchPending ? "Terminating..." : `Terminate (${selectedPlayback.size})`;
+  terminateSelected.textContent = playbackBatchPending ? "Zatrzymywanie..." : `Zatrzymaj (${selectedPlayback.size})`;
   terminateSelected.disabled = playbackBatchPending || selectedPlayback.size === 0;
   for (const shell of elements.sessions.querySelectorAll(".session-selectable")) {
     const checkbox = shell.querySelector("input");
@@ -909,7 +909,7 @@ terminateSelected.addEventListener("click", async () => {
   const targets = new Map(state.sessions.map(playbackTarget).filter(Boolean).filter(target => selectedPlayback.has(target.key) && !playbackStops.get(target.key)?.pending).map(target => [target.key, target]));
   if (!targets.size) return;
   playbackBatchPending = true;
-  for (const key of targets.keys()) playbackStops.set(key, { pending: true, message: "Terminating playback..." });
+  for (const key of targets.keys()) playbackStops.set(key, { pending: true, message: "Zatrzymywanie odtwarzania..." });
   updatePlaybackSelection();
   await Promise.all(Array.from(targets.values(), async ({ source, id, key }) => {
     try {
@@ -920,17 +920,17 @@ terminateSelected.addEventListener("click", async () => {
         signal: AbortSignal.timeout(15000),
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Termination request failed");
-      playbackStops.set(key, { pending: !result.preview, message: result.preview ? "Preview only; playback unchanged." : "Termination requested; waiting for playback to end." });
+      if (!response.ok) throw new Error(result.error || "Żądanie zatrzymania nie powiodło się");
+      playbackStops.set(key, { pending: !result.preview, message: result.preview ? "Tylko podgląd; odtwarzanie bez zmian." : "Zlecono zatrzymanie; czekam na koniec odtwarzania." });
       selectedPlayback.delete(key);
       if (!result.preview) setTimeout(() => {
         if (playbackStops.get(key)?.pending) {
-          playbackStops.set(key, { pending: false, message: "Termination requested. Check playback before retrying." });
+          playbackStops.set(key, { pending: false, message: "Zlecono zatrzymanie. Sprawdź odtwarzanie przed ponowną próbą." });
           updatePlaybackSelection();
         }
       }, 30000);
     } catch (error) {
-      playbackStops.set(key, { pending: false, message: error.name === "TimeoutError" ? "Termination not confirmed. Check playback before retrying." : error.message });
+      playbackStops.set(key, { pending: false, message: error.name === "TimeoutError" ? "Zatrzymanie niepotwierdzone. Sprawdź odtwarzanie przed ponowną próbą." : error.message });
     }
     updatePlaybackSelection();
   }));
@@ -945,8 +945,8 @@ function selectablePlaybackCard(card, session) {
   const label = elementWithClass("label", "session-selection");
   const checkbox = document.createElement("input");
   checkbox.type = "checkbox";
-  checkbox.setAttribute("aria-label", `Select ${sessionTitle(session)} for ${session.username || "user"}${target ? "" : " (termination unavailable)"}`);
-  label.title = target ? "Select session" : "Termination unavailable";
+  checkbox.setAttribute("aria-label", `Zaznacz ${sessionTitle(session)} (${session.username || "użytkownik"})${target ? "" : " (zatrzymanie niedostępne)"}`);
+  label.title = target ? "Zaznacz sesję" : "Zatrzymanie niedostępne";
   checkbox.addEventListener("change", () => {
     if (!target) return;
     if (checkbox.checked) selectedPlayback.add(target.key);
@@ -1014,7 +1014,7 @@ function createSessionCard(session) {
   addTag(tags, details.audio, "session-audio");
   addTag(tags, fileBitrateLabel(session.source_bitrate_kbps), "session-bitrate");
   const bitrateTag = tags.querySelector(".session-bitrate");
-  if (bitrateTag) bitrateTag.title = `Source file bitrate: ${bitrateTag.textContent}`;
+  if (bitrateTag) bitrateTag.title = `Bitrate pliku źródłowego: ${bitrateTag.textContent}`;
   addTag(tags, session.client_label || session.client_name, "session-client");
   addTag(tags, session.profile_name || session.profile_id, "session-profile");
   copy.append(tags);
@@ -1029,19 +1029,19 @@ function createSessionCard(session) {
     copy.append(track);
   }
 
-  const username = session.username || `User ${session.user_id || ""}`.trim();
+  const username = session.username || `Użytkownik ${session.user_id || ""}`.trim();
   const footer = elementWithClass("div", "session-footer");
   // Start time and the estimated end time stack on the right,
   // centred as one block against the avatar and username.
   const when = elementWithClass("div", "session-when");
-  when.append(elementWithClass("span", "session-time", `Started ${relativeTime(session.started_at)}`));
+  when.append(elementWithClass("span", "session-time", `Start ${relativeTime(session.started_at)}`));
   const ends = PlaybackTime.endTime(session);
   if (ends) {
     const endsLabel = document.createElement("time");
     endsLabel.className = "session-ends";
     endsLabel.dateTime = ends.toISOString();
-    endsLabel.textContent = `Ends ${PlaybackTime.formatClock(ends)}`;
-    endsLabel.title = `Estimated finish: ${ends.toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
+    endsLabel.textContent = `Koniec ${PlaybackTime.formatClock(ends)}`;
+    endsLabel.title = `Szacowany koniec: ${ends.toLocaleString("pl-PL", { dateStyle: "medium", timeStyle: "short" })}`;
     when.append(endsLabel);
   }
   footer.append(
@@ -1057,9 +1057,9 @@ function createSessionCard(session) {
 function showSessions(payload) {
   const sessions = Array.isArray(payload) ? payload : [];
   state.sessions = sessions;
-  elements.sessionCount.textContent = `${sessions.length} ${sessions.length === 1 ? "stream" : "streams"}`;
+  elements.sessionCount.textContent = PL.count(sessions.length, ["strumień", "strumienie", "strumieni"]);
   elements.playingBadge.textContent = sessions.length > 99 ? "99+" : String(sessions.length);
-  elements.playingBadge.setAttribute("aria-label", `${sessions.length} active ${sessions.length === 1 ? "stream" : "streams"}`);
+  elements.playingBadge.setAttribute("aria-label", `Aktywne strumienie: ${sessions.length}`);
   elements.playingBadge.hidden = sessions.length === 0;
   const activeKeys = new Set(sessions.map(playbackTarget).filter(Boolean).map(target => target.key));
   for (const key of selectedPlayback) if (!activeKeys.has(key)) selectedPlayback.delete(key);
@@ -1069,8 +1069,8 @@ function showSessions(payload) {
     const empty = elementWithClass("div", "empty-state");
     empty.append(
       playbackIcon("empty-icon"),
-      elementWithClass("strong", "", state.sessionsOK === false ? "Playback status incomplete" : "Nothing playing right now"),
-      elementWithClass("span", "", state.sessionsOK === false ? "Waiting for Silo to reconnect." : "Active sessions will appear automatically."),
+      elementWithClass("strong", "", state.sessionsOK === false ? "Stan odtwarzania niepełny" : "Teraz nic nie jest odtwarzane"),
+      elementWithClass("span", "", state.sessionsOK === false ? "Czekam na ponowne połączenie z Silo." : "Aktywne sesje pojawią się automatycznie."),
     );
     elements.sessions.append(empty);
     renderNodes();
@@ -1108,15 +1108,15 @@ function nodeResourceSummary(node) {
     .map(Number)
     .filter(Number.isFinite);
   if (gpuBusy.length > 0) values.push(`GPU ${Math.round(Math.max(...gpuBusy))}%`);
-  return values.join(" · ") || "No resource sample";
+  return values.join(" · ") || "Brak pomiaru zasobów";
 }
 
 function nodeStatus(node) {
-  if (!node.enabled) return { label: "Disabled", className: "node-disabled" };
+  if (!node.enabled) return { label: "Wyłączony", className: "node-disabled" };
   const checked = Date.parse(node.last_health_check);
-  if (!Number.isFinite(checked) || Date.now() - checked > 45_000 || checked > Date.now() + 5_000 || typeof node.healthy !== "boolean") return { label: "Unknown", className: "node-disabled" };
-  if (!node.healthy) return { label: "Unhealthy", className: "node-unhealthy" };
-  return { label: "Healthy", className: "node-healthy" };
+  if (!Number.isFinite(checked) || Date.now() - checked > 45_000 || checked > Date.now() + 5_000 || typeof node.healthy !== "boolean") return { label: "Nieznany", className: "node-disabled" };
+  if (!node.healthy) return { label: "Niesprawny", className: "node-unhealthy" };
+  return { label: "Sprawny", className: "node-healthy" };
 }
 
 function createNodeCard(node) {
@@ -1125,8 +1125,8 @@ function createNodeCard(node) {
   const header = elementWithClass("div", "node-header");
   const identity = elementWithClass("div", "node-identity");
   identity.append(
-    elementWithClass("strong", "node-name", node.name || `Node ${node.id}`),
-    elementWithClass("span", "node-role", humanize(node.type || "Node")),
+    elementWithClass("strong", "node-name", node.name || `Węzeł ${node.id}`),
+    elementWithClass("span", "node-role", humanize(node.type || "Węzeł")),
   );
   const status = nodeStatus(node);
   const statusElement = elementWithClass("span", `node-status ${status.className}`, status.label);
@@ -1139,7 +1139,7 @@ function createNodeCard(node) {
     elementWithClass(
       "span",
       "node-route-label",
-      `${routed === 1 ? "stream" : "streams"} ${node.type === "proxy" ? "egressing" : "executing"}`,
+      `${PL.form(routed, ["strumień", "strumienie", "strumieni"])} ${node.type === "proxy" ? "wysyłane" : "wykonywane"}`,
     ),
   );
 
@@ -1147,12 +1147,12 @@ function createNodeCard(node) {
   const maxJobs = Number(node.max_jobs) > 0 ? Number(node.max_jobs) : null;
   const stats = elementWithClass("div", "node-stats");
   const statValues = [
-    ["Jobs", maxJobs ? `${jobs}/${maxJobs}` : String(jobs)],
-    ["Egress", formatMbps(node.egress_kbps)],
-    ["Checked", relativeTime(node.last_health_check)],
+    ["Zadania", maxJobs ? `${jobs}/${maxJobs}` : String(jobs)],
+    ["Ruch wychodzący", formatMbps(node.egress_kbps)],
+    ["Sprawdzono", relativeTime(node.last_health_check)],
   ];
   if (node.type === "transcode") {
-    statValues.push(["Accelerator", String(node.capabilities?.resolved || "none").toUpperCase()]);
+    statValues.push(["Akcelerator", String(node.capabilities?.resolved || "none").toUpperCase()]);
   }
   for (const [label, value] of statValues) {
     const stat = elementWithClass("div", `node-stat node-stat-${label.toLowerCase()}`);
@@ -1173,25 +1173,25 @@ function renderNodes() {
     (left, right) => String(left.type).localeCompare(String(right.type)) || String(left.name).localeCompare(String(right.name)),
   );
   const enabled = nodes.filter((node) => node.enabled);
-  const healthy = enabled.filter((node) => nodeStatus(node).label === "Healthy").length;
+  const healthy = enabled.filter((node) => nodeStatus(node).label === "Sprawny").length;
   const transcodeJobs = nodes
     .filter((node) => String(node.type).toLowerCase() === "transcode")
     .reduce((total, node) => total + Math.max(0, Number(node.active_jobs) || 0), 0);
   elements.nodesBadge.textContent = transcodeJobs > 99 ? "99+" : String(transcodeJobs);
   elements.nodesBadge.setAttribute(
     "aria-label",
-    `${transcodeJobs} active transcode ${transcodeJobs === 1 ? "job" : "jobs"}`,
+    `Aktywne transkodowania: ${transcodeJobs}`,
   );
   elements.nodesBadge.hidden = transcodeJobs === 0;
   elements.nodeSummary.textContent = nodes.length === 0
-    ? "No remote nodes"
-    : `${healthy}/${enabled.length} healthy`;
+    ? "Brak zdalnych węzłów"
+    : `sprawne: ${healthy}/${enabled.length}`;
   elements.nodes.replaceChildren();
   if (nodes.length === 0) {
     const empty = elementWithClass("div", "empty-state");
     empty.append(
-      elementWithClass("strong", "", "No remote stream nodes"),
-      elementWithClass("span", "", "Playback work is running on the Silo API host."),
+      elementWithClass("strong", "", "Brak zdalnych węzłów strumieniowania"),
+      elementWithClass("span", "", "Odtwarzanie działa na hoście API Silo."),
     );
     elements.nodes.append(empty);
     return;
@@ -1206,7 +1206,7 @@ function showNodes(payload) {
 
 async function fetchJSON(path) {
   const response = await fetch(path, { cache: "no-store", headers: { Accept: "application/json" }, signal: AbortSignal.timeout(10_000) });
-  if (!response.ok) throw new Error(`${path} returned ${response.status}`);
+  if (!response.ok) throw new Error(`${path} zwróciło ${response.status}`);
   return response.json();
 }
 
@@ -1245,7 +1245,7 @@ async function loadResourceHistory() {
     setLiveNetworkReadout(
       formatBandwidth(latestNetwork.download),
       formatBandwidth(latestNetwork.upload),
-      "System bandwidth",
+      "Przepustowość systemu",
     );
   }
   redrawCharts();
@@ -1264,7 +1264,7 @@ async function fetchMetrics(source, range) {
   if (response.status === 503) {
     state.metricsAvailable = false;
     renderRangePickers();
-    throw new Error("Resource history is disabled");
+    throw new Error("Historia zasobów jest wyłączona");
   }
   if (!response.ok) throw new Error(`/api/metrics returned ${response.status}`);
   const payload = await response.json();
@@ -1300,7 +1300,7 @@ function renderRangePickers() {
         const button = elementWithClass("button", "range-option", label);
         button.type = "button";
         button.dataset.range = key;
-        button.title = key === "live" ? "Last few minutes, every 5 seconds" : `Last ${key} from Siloscope's history`;
+        button.title = key === "live" ? "Ostatnie minuty, co 5 sekund" : `Ostatnie ${key} z historii Siloscope`;
         button.addEventListener("click", () => void selectChartRange(key));
         picker.append(button);
       }
@@ -1367,8 +1367,8 @@ function createNodeHistory(node) {
     item.style.setProperty("--key-color", `var(${token})`);
     legend.append(item);
   }
-  legend.append(elementWithClass("span", "node-history-range", `Last ${range}`));
-  const svg = svgElement("svg", { class: "node-chart", viewBox: "0 0 600 170", preserveAspectRatio: "none", role: "img", "aria-label": `${node.name || "Node"} CPU, RAM and GPU over the last ${range}` });
+  legend.append(elementWithClass("span", "node-history-range", `Ostatnie ${range}`));
+  const svg = svgElement("svg", { class: "node-chart", viewBox: "0 0 600 170", preserveAspectRatio: "none", role: "img", "aria-label": `${node.name || "Węzeł"}: CPU, RAM i GPU z ostatnich ${range}` });
   for (const value of [0, 50, 100]) {
     const y = 170 - (value / 100) * 170;
     svg.append(svgElement("line", { x1: 0, y1: y, x2: 600, y2: y, class: value === 0 ? "chart-grid chart-baseline" : "chart-grid" }));
@@ -1395,7 +1395,7 @@ function createNodeHistory(node) {
     svg.append(svgElement("rect", { x, y: 162, width, height: 8, class: "node-chart-down" }));
   }
   wrapper.append(legend, svg);
-  if (!samples.length) wrapper.append(elementWithClass("p", "node-history-empty", history?.loading === false ? "No history yet" : "Loading history"));
+  if (!samples.length) wrapper.append(elementWithClass("p", "node-history-empty", history?.loading === false ? "Brak historii" : "Ładowanie historii"));
   return wrapper;
 }
 
@@ -1418,18 +1418,18 @@ function updateConnection() {
       const status = nodeStatus(node);
       indicator.textContent = status.label;
       indicator.className = `node-status ${status.className}`;
-      card.classList.toggle("stale-data", status.label === "Unknown");
+      card.classList.toggle("stale-data", status.label === "Nieznany");
     }
   }
   if (state.nodesOK && state.nodes.length) {
     const enabled = state.nodes.filter(node => node.enabled);
-    elements.nodeSummary.textContent = `${enabled.filter(node => nodeStatus(node).label === "Healthy").length}/${enabled.length} healthy`;
+    elements.nodeSummary.textContent = `sprawne: ${enabled.filter(node => nodeStatus(node).label === "Sprawny").length}/${enabled.length}`;
   }
   const statuses = [];
   for (const [source, label, ok, maxAge] of [
     ["resources", "System", state.resourceOK, 15_000],
     ["silo", "Silo", state.sessionsOK, 35_000],
-    ["nodes", "Nodes", state.nodesOK, 35_000],
+    ["nodes", "Węzły", state.nodesOK, 35_000],
   ]) {
     const node = document.getElementById(`${source}-freshness`);
     const enabled = true;
@@ -1437,7 +1437,7 @@ function updateConnection() {
     const age = stamp ? now - stamp : null;
     const stale = ok === false || age === null || age > maxAge || age < -5_000 || !navigator.onLine;
     node.hidden = !enabled || !stale;
-    node.textContent = stale ? `${label}: ${ok === false || !navigator.onLine ? "Unavailable" : age === null ? "Awaiting data" : "Stale data"}` : "";
+    node.textContent = stale ? `${label}: ${ok === false || !navigator.onLine ? "niedostępne" : age === null ? "oczekiwanie na dane" : "dane nieaktualne"}` : "";
     node.classList.toggle("is-stale", stale);
     if (enabled) statuses.push(!stale && ok === true);
     if (source === "resources") document.querySelector(".resource-section").classList.toggle("stale-data", stale);
@@ -1448,10 +1448,10 @@ function updateConnection() {
       }
     }
   }
-  if (statuses.every((status) => status === true)) setConnection("live", "Live");
-  else if (statuses.every((status) => status === false)) setConnection("offline", "Disconnected");
-  else if (statuses.some((status) => status === false)) setConnection("degraded", "Partial");
-  else setConnection("waiting", "Connecting");
+  if (statuses.every((status) => status === true)) setConnection("live", "Na żywo");
+  else if (statuses.every((status) => status === false)) setConnection("offline", "Rozłączono");
+  else if (statuses.some((status) => status === false)) setConnection("degraded", "Częściowo");
+  else setConnection("waiting", "Łączenie");
 }
 
 function showProcesses(payload) {
@@ -1459,16 +1459,16 @@ function showProcesses(payload) {
   list.replaceChildren();
   const sampledAt = Date.parse(payload?.sampled_at);
   if (!payload?.available || !Number.isFinite(sampledAt) || Math.abs(Date.now() - sampledAt) > 15_000 || !Array.isArray(payload.processes)) {
-    list.textContent = "Process metrics unavailable";
+    list.textContent = "Metryki procesów niedostępne";
     return;
   }
   for (const process of payload.processes.slice(0, 3)) {
     if (!Number.isFinite(process.cpu_pct)) continue;
     const row = elementWithClass("div", "cpu-process-row");
-    row.append(elementWithClass("span", "", process.name || "Unknown"), elementWithClass("span", "", `${process.cpu_pct.toFixed(1)}%`));
+    row.append(elementWithClass("span", "", process.name || "Nieznany"), elementWithClass("span", "", `${process.cpu_pct.toFixed(1)}%`));
     list.append(row);
   }
-  if (!list.childElementCount) list.textContent = "Process metrics unavailable";
+  if (!list.childElementCount) list.textContent = "Metryki procesów niedostępne";
   return Number.isFinite(payload.cpu_pct) ? payload : null;
 }
 
@@ -1481,11 +1481,11 @@ async function refreshBuild() {
   try {
     const info = await fetchJSON("/api/build");
     const build = Number.isSafeInteger(info?.build_number) && info.build_number > 0 ? `Build ${info.build_number}` : "";
-    const revision = typeof info?.revision === "string" && /^[a-f0-9]{7,64}$/i.test(info.revision) ? `Revision ${info.revision.slice(0, 8)}` : "";
-    label.textContent = info?.available && (build || revision) ? `${build || revision}${info.dirty ? " (modified)" : ""}` : "Build unavailable";
+    const revision = typeof info?.revision === "string" && /^[a-f0-9]{7,64}$/i.test(info.revision) ? `Rewizja ${info.revision.slice(0, 8)}` : "";
+    label.textContent = info?.available && (build || revision) ? `${build || revision}${info.dirty ? " (zmodyfikowana)" : ""}` : "Wersja niedostępna";
     buildRefreshAt = Date.now() + 300_000;
   } catch {
-    label.textContent = "Build unavailable";
+    label.textContent = "Wersja niedostępna";
     buildRefreshAt = Date.now() + 60_000;
   } finally { buildPending = false; }
 }
@@ -1504,7 +1504,7 @@ async function refreshResources() {
     const hostCPU = showProcesses(processes.status === "fulfilled" ? processes.value : null);
     if (resources.status === "rejected") throw resources.reason;
     const sampledAt = Date.parse(resources.value?.sampled_at);
-    if (!resources.value?.available || !resources.value.system || !Number.isFinite(sampledAt)) throw new Error("Unavailable sample");
+    if (!resources.value?.available || !resources.value.system || !Number.isFinite(sampledAt)) throw new Error("Pomiar niedostępny");
     state.freshness.resources = sampledAt;
     showResourceSample(resources.value, hostCPU);
     if (history.status === "rejected") renderNetworkChart();
@@ -1513,7 +1513,7 @@ async function refreshResources() {
   } catch {
     recordResourceGap();
     elements.resourceMessage.hidden = false;
-    elements.resourceMessage.textContent = "Resource data could not be refreshed. Showing the last sample.";
+    elements.resourceMessage.textContent = "Nie udało się odświeżyć danych o zasobach. Pokazuję ostatni pomiar.";
     state.resourceOK = false;
   } finally {
     state.resourceInFlight = false;
@@ -1528,11 +1528,11 @@ async function refreshSessions() {
   try {
     const [sessions, nodes] = await Promise.allSettled([
       fetchJSON("/api/sessions").then(payload => {
-        if (!Array.isArray(payload)) throw new Error("Invalid Silo sessions");
+        if (!Array.isArray(payload)) throw new Error("Nieprawidłowe sesje Silo");
         return payload;
       }),
       fetchJSON("/api/nodes").then(payload => {
-        if (!Array.isArray(payload)) throw new Error("Invalid nodes");
+        if (!Array.isArray(payload)) throw new Error("Nieprawidłowe dane węzłów");
         return payload;
       }),
     ]);
@@ -1541,7 +1541,7 @@ async function refreshSessions() {
     if (state.sessionsOK) state.freshness.silo = Date.now();
     if (state.nodesOK) state.freshness.nodes = Date.now();
     const messages = [];
-    if (!state.sessionsOK) messages.push("Silo playback is unavailable.");
+    if (!state.sessionsOK) messages.push("Odtwarzanie Silo jest niedostępne.");
     elements.sessionMessage.textContent = messages.join(" ");
     elements.sessionMessage.hidden = messages.length === 0;
     showSessions([
@@ -1549,8 +1549,8 @@ async function refreshSessions() {
     ]);
     if (nodes.status === "fulfilled") showNodes(nodes.value);
     else {
-      elements.nodeSummary.textContent = "Unavailable";
-      elements.nodes.replaceChildren(elementWithClass("div", "empty-state", "Node status could not be refreshed."));
+      elements.nodeSummary.textContent = "Niedostępne";
+      elements.nodes.replaceChildren(elementWithClass("div", "empty-state", "Nie udało się odświeżyć stanu węzłów."));
     }
     if (state.sessionsOK || state.nodesOK) noteSuccess();
   } finally {

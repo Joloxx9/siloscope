@@ -76,7 +76,7 @@ func (a *application) jobsJSON(w http.ResponseWriter, r *http.Request) {
 	wg.Wait()
 
 	if !response.Tasks.Available && !response.SubtitleAI.Available && !response.Preparations.Available {
-		writeJSONError(w, http.StatusBadGateway, "Silo is unavailable")
+		writeJSONError(w, http.StatusBadGateway, "Silo jest niedostępne")
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")

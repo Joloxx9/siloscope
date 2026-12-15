@@ -8,7 +8,7 @@
     const response = await fetch("/api/auth/status", { cache: "no-store" });
     const status = await response.json();
     if (!status.required || !status.signed_in) return;
-    document.getElementById("account-name").textContent = status.username || "Silo admin";
+    document.getElementById("account-name").textContent = status.username || "Administrator Silo";
     bar.hidden = false;
   } catch {
     return;
@@ -19,7 +19,7 @@
   });
 })();
 
-// "Open from Silo": the secret the Siloscope plugin in Silo signs launches
+// "Otwieranie z Silo": the secret the Siloscope plugin in Silo signs launches
 // with. Confirmations stay on the page; nzb360 and other embedded browsers
 // drop confirm() pop-ups.
 (async () => {
@@ -35,10 +35,10 @@
     input.value = state.secret || "";
     const last = $("launch-last");
     last.textContent = state.last_launch
-      ? `Last opened from Silo ${new Date(state.last_launch).toLocaleString()}${state.last_user ? ` by ${state.last_user}` : ""}.`
-      : "Not opened from Silo yet.";
+      ? `Ostatnio otwarto z Silo ${new Date(state.last_launch).toLocaleString("pl-PL")}${state.last_user ? ` (${state.last_user})` : ""}.`
+      : "Jeszcze nie otwierano z Silo.";
     $("launch-regenerate").hidden = Boolean(state.from_env);
-    if (state.from_env) last.textContent += " Set by SILO_LAUNCH_SECRET.";
+    if (state.from_env) last.textContent += " Ustawiony przez SILO_LAUNCH_SECRET.";
   }
 
   try {
@@ -55,20 +55,20 @@
   $("launch-reveal").addEventListener("click", event => {
     const reveal = input.type === "password";
     input.type = reveal ? "text" : "password";
-    event.currentTarget.textContent = reveal ? "Hide" : "Show";
+    event.currentTarget.textContent = reveal ? "Ukryj" : "Pokaż";
     event.currentTarget.setAttribute("aria-pressed", String(reveal));
   });
 
   $("launch-copy").addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(input.value);
-      status.textContent = "Copied. Paste it into Launch secret in Silo's Siloscope plugin.";
+      status.textContent = "Skopiowano. Wklej go w pole Launch secret w pluginie Siloscope w Silo.";
     } catch {
       // The clipboard API needs https; fall back to a selection the person copies.
       input.type = "text";
-      $("launch-reveal").textContent = "Hide";
+      $("launch-reveal").textContent = "Ukryj";
       input.select();
-      status.textContent = "Selected. Copy it, then paste it into Launch secret in Silo's Siloscope plugin.";
+      status.textContent = "Zaznaczono. Skopiuj go i wklej w pole Launch secret w pluginie Siloscope w Silo.";
     }
   });
 
@@ -92,9 +92,9 @@
         method: "POST", headers: { "Content-Type": "application/json", "X-Siloscope-Settings": "1" }, body: "{}",
       });
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || "Could not make a new secret.");
+      if (!response.ok) throw new Error(payload.error || "Nie udało się utworzyć nowego sekretu.");
       input.value = payload.secret;
-      status.textContent = "New secret made. Paste it into Launch secret in Silo's Siloscope plugin.";
+      status.textContent = "Utworzono nowy sekret. Wklej go w pole Launch secret w pluginie Siloscope w Silo.";
       closeConfirm();
     } catch (error) {
       status.textContent = error.message;

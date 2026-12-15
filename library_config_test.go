@@ -79,7 +79,7 @@ func TestLibraryRoutesAndPage(t *testing.T) {
 			} {
 				result := httptest.NewRecorder()
 				handler.ServeHTTP(result, httptest.NewRequest(route.method, route.path, nil))
-				if result.Code != http.StatusNotFound || !strings.Contains(result.Body.String(), "Library is disabled") {
+				if result.Code != http.StatusNotFound || !strings.Contains(result.Body.String(), "Biblioteka jest wyłączona") {
 					t.Fatalf("disabled route %s remains accessible: %d %s", route.path, result.Code, result.Body.String())
 				}
 			}

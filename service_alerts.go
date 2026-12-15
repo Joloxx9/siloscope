@@ -40,7 +40,7 @@ func (service *notificationService) observeService(key, label string, healthy *b
 		outage.LastSeen = now
 		if *healthy {
 			outage.Since = time.Time{}
-			if outage.Active && service.enqueue(id, pushMessage{Title: "Service recovered", Body: activityText(label) + " is available again.", Tag: "service-" + key, URL: "/?view=system"}) {
+			if outage.Active && service.enqueue(id, pushMessage{Title: "Usługa wróciła", Body: activityText(label) + " znów jest dostępne.", Tag: "service-" + key, URL: "/?view=system"}) {
 				outage.Active = false
 				changed = true
 			}
@@ -48,7 +48,7 @@ func (service *notificationService) observeService(key, label string, healthy *b
 			if outage.Since.IsZero() {
 				outage.Since = now
 			}
-			if !outage.Active && now.Sub(outage.Since) >= time.Minute && service.enqueue(id, pushMessage{Title: "Service unavailable", Body: activityText(label) + " has been unavailable for at least 60 seconds.", Tag: "service-" + key, URL: "/?view=system"}) {
+			if !outage.Active && now.Sub(outage.Since) >= time.Minute && service.enqueue(id, pushMessage{Title: "Usługa niedostępna", Body: activityText(label) + " jest niedostępne od co najmniej 60 sekund.", Tag: "service-" + key, URL: "/?view=system"}) {
 				outage.Active = true
 				changed = true
 			}
@@ -121,9 +121,9 @@ func (app *application) pollNodeAlerts(ctx context.Context) {
 		if node.Checked == nil || now.Sub(*node.Checked) > 45*time.Second || node.Checked.After(now.Add(5*time.Second)) {
 			healthy = nil
 		}
-		label := "Node " + id
+		label := "Węzeł " + id
 		if strings.TrimSpace(node.Name) != "" {
-			label = "Node " + activityText(node.Name)
+			label = "Węzeł " + activityText(node.Name)
 		}
 		service.observeService(key, label, healthy, now)
 	}

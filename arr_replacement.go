@@ -307,13 +307,13 @@ func (client *arrClient) target(ctx context.Context, source string, itemID int64
 func decodeLibraryWrite(writer http.ResponseWriter, request *http.Request, input any) bool {
 	writer.Header().Set("Cache-Control", "no-store")
 	if !sameOriginSettingsRequest(request) {
-		writeJSONError(writer, 403, "Same-origin settings request required")
+		writeJSONError(writer, 403, "Wymagane żądanie ustawień z tej samej strony")
 		return false
 	}
 	decoder := json.NewDecoder(http.MaxBytesReader(writer, request.Body, 4096))
 	decoder.DisallowUnknownFields()
 	if decoder.Decode(input) != nil || decoder.Decode(&struct{}{}) != io.EOF {
-		writeJSONError(writer, 400, "Invalid library request")
+		writeJSONError(writer, 400, "Nieprawidłowe żądanie Biblioteki")
 		return false
 	}
 	return true
@@ -335,11 +335,11 @@ func (app *application) replacementPreview(writer http.ResponseWriter, request *
 	enabled := service.enabled
 	service.mu.Unlock()
 	if !enabled {
-		writeJSONError(writer, 403, "Replacements are disabled")
+		writeJSONError(writer, 403, "Podmiany są wyłączone")
 		return
 	}
 	if client == nil || input.ItemID <= 0 || input.ItemID > 2147483647 {
-		writeJSONError(writer, 400, "Invalid integration or item")
+		writeJSONError(writer, 400, "Nieprawidłowa integracja lub pozycja")
 		return
 	}
 	target, err := client.target(ctx, input.Source, input.ItemID)
@@ -349,7 +349,7 @@ func (app *application) replacementPreview(writer http.ResponseWriter, request *
 	}
 	tokenBytes := make([]byte, 16)
 	if _, err := rand.Read(tokenBytes); err != nil {
-		writeJSONError(writer, 500, "Confirmation could not be created")
+		writeJSONError(writer, 500, "Nie udało się utworzyć potwierdzenia")
 		return
 	}
 	preview := replacementPreview{Token: hex.EncodeToString(tokenBytes), Expires: time.Now().Add(2 * time.Minute), Target: target}
@@ -361,7 +361,7 @@ func (app *application) replacementPreview(writer http.ResponseWriter, request *
 		}
 	}
 	if len(service.previews) >= 100 {
-		writeJSONError(writer, 429, "Too many pending confirmations")
+		writeJSONError(writer, 429, "Zbyt wiele oczekujących potwierdzeń")
 		return
 	}
 	service.previews[preview.Token] = preview
@@ -383,21 +383,21 @@ func (app *application) replacementExecute(writer http.ResponseWriter, request *
 		return
 	}
 	if !service.enabled {
-		writeJSONError(writer, 403, "Replacements are disabled")
+		writeJSONError(writer, 403, "Podmiany są wyłączone")
 		return
 	}
 	preview, exists := service.previews[input.Token]
 	if !exists || time.Now().After(preview.Expires) {
-		writeJSONError(writer, 409, "Confirmation expired; preview the file again")
+		writeJSONError(writer, 409, "Potwierdzenie wygasło; wyświetl podgląd pliku ponownie")
 		return
 	}
 	if service.busy[preview.Target.Source] {
-		writeJSONError(writer, 429, "Another replacement is being submitted; try again shortly")
+		writeJSONError(writer, 429, "Trwa zlecanie innej podmiany; spróbuj za chwilę")
 		return
 	}
 	for _, job := range service.jobs {
 		if job.Target.Source == preview.Target.Source && job.Target.ItemID == preview.Target.ItemID && job.State != "failed" && job.State != "search_finished" {
-			writeJSONError(writer, 409, "An operation for this item already exists; check its status first")
+			writeJSONError(writer, 409, "Dla tej pozycji istnieje już operacja; najpierw sprawdź jej stan")
 			return
 		}
 	}
@@ -409,7 +409,7 @@ func (app *application) replacementExecute(writer http.ResponseWriter, request *
 			}
 		}
 		if oldest == nil {
-			writeJSONError(writer, 429, "Operation journal is full; resolve pending operations first")
+			writeJSONError(writer, 429, "Dziennik operacji jest pełny; najpierw rozwiąż oczekujące operacje")
 			return
 		}
 		delete(service.jobs, oldest.ID)
@@ -420,7 +420,7 @@ func (app *application) replacementExecute(writer http.ResponseWriter, request *
 	if service.saveLocked() != nil {
 		delete(service.jobs, job.ID)
 		service.enabled = false
-		writeJSONError(writer, 503, "Journal unavailable; no deletion was attempted")
+		writeJSONError(writer, 503, "Dziennik niedostępny; nie próbowano usuwać")
 		return
 	}
 	delete(service.previews, input.Token)
@@ -534,7 +534,7 @@ func (app *application) replacementStatus(writer http.ResponseWriter, request *h
 	stored := service.jobs[id]
 	if stored == nil {
 		service.mu.Unlock()
-		writeJSONError(writer, 404, "Operation not found")
+		writeJSONError(writer, 404, "Nie znaleziono operacji")
 		return
 	}
 	job := *stored
@@ -576,24 +576,24 @@ func (app *application) replacementRetry(writer http.ResponseWriter, request *ht
 	job := service.jobs[input.ID]
 	if !service.enabled || job == nil || job.State != "search_failed" || service.busy[job.Target.Source] {
 		service.mu.Unlock()
-		writeJSONError(writer, 409, "Search-only retry is unavailable")
+		writeJSONError(writer, 409, "Ponowienie samego wyszukiwania jest niedostępne")
 		return
 	}
 	client := service.clients[job.Target.Source]
 	if client == nil || client.connectionID() != job.Connection {
 		service.mu.Unlock()
-		writeJSONError(writer, 409, "Integration changed; check Arr directly")
+		writeJSONError(writer, 409, "Integracja się zmieniła; sprawdź bezpośrednio w Arr")
 		return
 	}
 	target := job.Target
 	service.busy[target.Source] = true
 	job.State, job.Message, job.Updated = "preparing", "Verifying item before search-only retry", time.Now()
 	if service.saveLocked() != nil {
-		job.State, job.Message = "uncertain", "Journal unavailable; no retry was submitted"
+		job.State, job.Message = "uncertain", "Dziennik niedostępny; nie zlecono ponowienia"
 		service.enabled = false
 		delete(service.busy, target.Source)
 		service.mu.Unlock()
-		writeJSONError(writer, 503, "Journal unavailable; no retry was submitted")
+		writeJSONError(writer, 503, "Dziennik niedostępny; nie zlecono ponowienia")
 		return
 	}
 	result := *job

@@ -225,7 +225,7 @@ func (app *application) libraryItems(writer http.ResponseWriter, request *http.R
 	source := request.URL.Query().Get("source")
 	client := app.arr.clients[source]
 	if client == nil {
-		writeJSONError(writer, 400, "Integration is not configured")
+		writeJSONError(writer, 400, "Integracja nie jest skonfigurowana")
 		return
 	}
 	seriesID, offset := int64(0), 0
@@ -233,7 +233,7 @@ func (app *application) libraryItems(writer http.ResponseWriter, request *http.R
 		var err error
 		seriesID, err = strconv.ParseInt(raw, 10, 32)
 		if err != nil || seriesID <= 0 || source != "sonarr" {
-			writeJSONError(writer, 400, "Invalid series")
+			writeJSONError(writer, 400, "Nieprawidłowy serial")
 			return
 		}
 	}
@@ -241,13 +241,13 @@ func (app *application) libraryItems(writer http.ResponseWriter, request *http.R
 		var err error
 		offset, err = strconv.Atoi(raw)
 		if err != nil || offset < 0 || offset > 100000 {
-			writeJSONError(writer, 400, "Invalid offset")
+			writeJSONError(writer, 400, "Nieprawidłowe przesunięcie")
 			return
 		}
 	}
 	search := strings.ToLower(strings.TrimSpace(request.URL.Query().Get("q")))
 	if len(search) > 200 || (seriesID == 0 && len([]rune(search)) < 2) {
-		writeJSONError(writer, 400, "Search must contain 2 to 200 characters")
+		writeJSONError(writer, 400, "Wyszukiwanie musi mieć od 2 do 200 znaków")
 		return
 	}
 	season, episode := -1, -1
@@ -262,7 +262,7 @@ func (app *application) libraryItems(writer http.ResponseWriter, request *http.R
 				episodeQuery += "e" + parts[3]
 			}
 			if seriesID == 0 && search == "" {
-				writeJSONError(writer, 400, "Include a series title before the season or episode")
+				writeJSONError(writer, 400, "Podaj tytuł serialu przed sezonem lub odcinkiem")
 				return
 			}
 		}

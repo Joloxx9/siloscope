@@ -197,11 +197,11 @@ func (app *application) notificationsJSON(writer http.ResponseWriter, request *h
 		return
 	}
 	if !sameOriginSettingsRequest(request) {
-		writeJSONError(writer, http.StatusForbidden, "Same-origin request required")
+		writeJSONError(writer, http.StatusForbidden, "Wymagane żądanie z tej samej strony")
 		return
 	}
 	if service == nil {
-		writeJSONError(writer, http.StatusServiceUnavailable, "Push notifications are not configured on this server")
+		writeJSONError(writer, http.StatusServiceUnavailable, "Powiadomienia push nie są skonfigurowane na tym serwerze")
 		return
 	}
 	var input struct {
@@ -213,7 +213,7 @@ func (app *application) notificationsJSON(writer http.ResponseWriter, request *h
 	decoder.DisallowUnknownFields()
 	var extra any
 	if decoder.Decode(&input) != nil || decoder.Decode(&extra) != io.EOF || !validPushSubscription(input.Subscription) {
-		writeJSONError(writer, http.StatusBadRequest, "Invalid push subscription")
+		writeJSONError(writer, http.StatusBadRequest, "Nieprawidłowa subskrypcja push")
 		return
 	}
 	service.mu.Lock()
@@ -221,19 +221,19 @@ func (app *application) notificationsJSON(writer http.ResponseWriter, request *h
 	id := notificationDeviceID(input.Subscription)
 	device := service.store.Devices[id]
 	if device != nil && device.Subscription.Keys != input.Subscription.Keys {
-		writeJSONError(writer, http.StatusForbidden, "Subscription keys do not match")
+		writeJSONError(writer, http.StatusForbidden, "Klucze subskrypcji się nie zgadzają")
 		return
 	}
 	before, _ := json.Marshal(service.store)
 	switch input.Action {
 	case "get":
 		if device == nil {
-			writeJSONError(writer, http.StatusNotFound, "Device is not registered")
+			writeJSONError(writer, http.StatusNotFound, "Urządzenie nie jest zarejestrowane")
 			return
 		}
 	case "save":
 		if input.Rules == nil || !input.Rules.valid() {
-			writeJSONError(writer, http.StatusBadRequest, "Invalid notification rules")
+			writeJSONError(writer, http.StatusBadRequest, "Nieprawidłowe reguły powiadomień")
 			return
 		}
 		if input.Rules.DiskThreshold == 0 {
@@ -241,7 +241,7 @@ func (app *application) notificationsJSON(writer http.ResponseWriter, request *h
 		}
 		if device == nil {
 			if len(service.store.Devices) >= 32 {
-				writeJSONError(writer, http.StatusConflict, "Notification device limit reached")
+				writeJSONError(writer, http.StatusConflict, "Osiągnięto limit urządzeń do powiadomień")
 				return
 			}
 			device = &notificationDevice{Subscription: input.Subscription}
@@ -265,16 +265,16 @@ func (app *application) notificationsJSON(writer http.ResponseWriter, request *h
 		delete(service.store.Devices, id)
 	case "test":
 		if device == nil {
-			writeJSONError(writer, http.StatusNotFound, "Device is not registered")
+			writeJSONError(writer, http.StatusNotFound, "Urządzenie nie jest zarejestrowane")
 			return
 		}
 		if time.Since(device.LastTest) < time.Minute {
-			writeJSONError(writer, http.StatusTooManyRequests, "Wait one minute before another test")
+			writeJSONError(writer, http.StatusTooManyRequests, "Odczekaj minutę przed kolejnym testem")
 			return
 		}
 		device.LastTest = time.Now()
 	default:
-		writeJSONError(writer, http.StatusBadRequest, "Unknown notification action")
+		writeJSONError(writer, http.StatusBadRequest, "Nieznana akcja powiadomień")
 		return
 	}
 	if input.Action != "get" {
@@ -282,13 +282,13 @@ func (app *application) notificationsJSON(writer http.ResponseWriter, request *h
 			var restored notificationStore
 			_ = json.Unmarshal(before, &restored)
 			service.store = restored
-			writeJSONError(writer, http.StatusInternalServerError, "Notification settings could not be saved")
+			writeJSONError(writer, http.StatusInternalServerError, "Nie udało się zapisać ustawień powiadomień")
 			return
 		}
 	}
 	if input.Action == "test" {
-		if !service.enqueue(id, pushMessage{Title: "Siloscope", Body: "Notifications are enabled on this device.", Tag: "test", URL: "/"}) {
-			writeJSONError(writer, http.StatusServiceUnavailable, "Notification queue is busy")
+		if !service.enqueue(id, pushMessage{Title: "Siloscope", Body: "Powiadomienia są włączone na tym urządzeniu.", Tag: "test", URL: "/"}) {
+			writeJSONError(writer, http.StatusServiceUnavailable, "Kolejka powiadomień jest zajęta")
 			return
 		}
 	}

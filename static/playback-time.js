@@ -21,13 +21,13 @@ const PlaybackTime = (() => {
 
   // The viewer's own clock style: "6:22 PM" where the device uses a 12-hour
   // clock, "18:22" where it uses 24-hour time. locales is for tests.
-  function formatClock(date, locales = undefined) {
+  function formatClock(date, locales = "pl-PL") {
     return date.toLocaleTimeString(locales, { timeStyle: "short" });
   }
 
-  function endsLabel(session, now = Date.now(), locales = undefined) {
+  function endsLabel(session, now = Date.now(), locales = "pl-PL") {
     const end = endTime(session, now);
-    return end ? `Ends ${formatClock(end, locales)}` : "";
+    return end ? `Koniec ${formatClock(end, locales)}` : "";
   }
 
   return { remainingSeconds, endTime, formatClock, endsLabel };

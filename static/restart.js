@@ -34,16 +34,16 @@
     banner.hidden = !pending && !restarting && !failure;
     serverButton.disabled = restarting;
     button.disabled = restarting;
-    buttonLabel.textContent = restarting ? "Restarting..." : confirming ? "Confirm restart" : "Restart now";
+    buttonLabel.textContent = restarting ? "Restartowanie..." : confirming ? "Potwierdź restart" : "Restartuj teraz";
     cancel.hidden = !confirming || restarting;
-    title.textContent = preview ? "Restart required (preview)" : "Silo restart required";
-    message.textContent = unavailable ? "Restart status is temporarily unavailable. The last known state still requires a restart." : preview ? "Preview settings are pending a restart. Live Silo is unchanged." : "Some saved settings will take effect after Silo is restarted.";
+    title.textContent = preview ? "Wymagany restart (podgląd)" : "Wymagany restart Silo";
+    message.textContent = unavailable ? "Stan restartu jest chwilowo niedostępny. Ostatni znany stan nadal wymaga restartu." : preview ? "Ustawienia podglądu czekają na restart. Działające Silo jest bez zmian." : "Część zapisanych ustawień zadziała dopiero po restarcie Silo.";
     if (restarting) {
-      title.textContent = preview ? "Restarting preview" : "Waiting for Silo to restart";
-      message.textContent = "Waiting for the server to come back online.";
+      title.textContent = preview ? "Restartowanie podglądu" : "Czekam na restart Silo";
+      message.textContent = "Czekam, aż serwer znów będzie dostępny.";
     }
     if (confirming && !restarting) {
-      message.textContent = preview ? "Simulate a restart in the local preview? Live Silo will not restart." : "Restart Silo now? Active playback may be interrupted while the server restarts.";
+      message.textContent = preview ? "Zasymulować restart w lokalnym podglądzie? Działające Silo się nie zrestartuje." : "Zrestartować teraz Silo? Odtwarzanie może zostać przerwane na czas restartu.";
     }
     if (failure) message.textContent = failure;
   }
@@ -61,7 +61,7 @@
     try {
       const response = await fetch("/api/restart-status", { cache: "no-store", signal: AbortSignal.timeout(10000) });
       const result = await response.json();
-      if (!response.ok || typeof result.restart_required !== "boolean") throw new Error("Restart status unavailable");
+      if (!response.ok || typeof result.restart_required !== "boolean") throw new Error("Stan restartu niedostępny");
       if (requestedVersion !== version) return;
       if (restarting && restartStartedAt && result.started_at !== restartStartedAt) {
         restarting = false;
@@ -84,7 +84,7 @@
       if (restarting && Date.now() - restartBegan > 120000) {
         restarting = false;
         pending = true;
-        failure = "Restart completion could not be confirmed. Check Silo before retrying.";
+        failure = "Nie udało się potwierdzić zakończenia restartu. Sprawdź Silo przed ponowną próbą.";
         render();
       }
       if (visible()) timer = setTimeout(refresh, restarting ? 3000 : 15000);
@@ -94,7 +94,7 @@
   button.addEventListener("click", async () => {
     if (restarting) return;
     if (window.TranscoderSettings?.canRestart() === false) {
-      failure = "Wait for settings to finish saving, or correct invalid values, before restarting.";
+      failure = "Przed restartem poczekaj na zapisanie ustawień albo popraw błędne wartości.";
       render();
       return;
     }
@@ -114,7 +114,7 @@
   async function requestRestart() {
     if (restarting) return;
     if (window.TranscoderSettings?.canRestart() === false) {
-      failure = "Wait for settings to finish saving, or correct invalid values, before restarting.";
+      failure = "Przed restartem poczekaj na zapisanie ustawień albo popraw błędne wartości.";
       render();
       return;
     }
@@ -129,12 +129,12 @@
       const response = await fetch("/api/restart", { method: "POST", headers: { "Content-Type": "application/json", "X-Siloscope-Settings": "1" }, body: "{}", signal: AbortSignal.timeout(10000) });
       if ([400, 403, 503].includes(response.status)) {
         restarting = false;
-        failure = "Silo rejected the restart request or restart is unavailable.";
+        failure = "Silo odrzuciło żądanie restartu albo restart jest niedostępny.";
       } else if (response.status !== 202) {
-        failure = "Restart request could not be confirmed. Checking server status...";
+        failure = "Nie udało się potwierdzić żądania restartu. Sprawdzam stan serwera...";
       }
     } catch {
-      failure = "Restart request could not be confirmed. Checking server status...";
+      failure = "Nie udało się potwierdzić żądania restartu. Sprawdzam stan serwera...";
     }
     render();
     refresh();

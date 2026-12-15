@@ -1,35 +1,36 @@
 <!doctype html>
-<html lang="en" data-library-enabled="false">
+<html lang="pl" data-library-enabled="false">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#171113">
-    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="tak">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Siloscope">
     <title>Siloscope</title>
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=auth-20261110-r1">
-    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png?v=auth-20261110-r1">
-    <link rel="manifest" href="/site.webmanifest?v=auth-20261110-r1">
-    <link rel="stylesheet" href="/styles.css?v=silo-only-20261215-r1">
-    <script src="/preferences.js?v=silo-only-20261215-r1" defer></script>
-    <script src="/time-ago.js?v=timeago-20261123-r1" defer></script>
-    <script src="/activity.js?v=silo-only-20261215-r1" defer></script>
-    <script src="/playback-time.js?v=endsat-20261121-r3" defer></script>
-    <script src="/app.js?v=silo-only-20261215-r1" defer></script>
-    <script src="/infinidysk.js?v=auth-20261110-r1" defer></script>
-    <script src="/transcoder.js?v=auth-20261110-r1" defer></script>
-    <script src="/restart.js?v=restartbtn-20261112-r1" defer></script>
-    <script src="/notifications.js?v=auth-20261110-r1" defer></script>
-    <script src="/connections.js?v=connections-20261214-r1" defer></script>
-    <script src="/settings.js?v=subtitles-20261214-r1" defer></script>
-    <script src="/stats.js?v=silo-only-20261215-r1" defer></script>
-    <script src="/theme-effects.js?v=auth-20261110-r1" defer></script>
-    <script src="/account.js?v=silolaunch-20261113-r1" defer></script>
-    <script src="/library.js?v=libraries-20261124-r2" defer></script>
-    <script src="/jobs.js?v=tasks-20261207-r1" defer></script>
-    <script src="/subtitles.js?v=subtitles-20261214-r1" defer></script>
-    <script src="/broadcast.js?v=broadcast-20261208-r1" defer></script>
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=pl-20261215-r1">
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png?v=pl-20261215-r1">
+    <link rel="manifest" href="/site.webmanifest?v=pl-20261215-r1">
+    <link rel="stylesheet" href="/styles.css?v=pl-20261215-r1">
+    <script src="/i18n.js?v=pl-20261215-r1" defer></script>
+    <script src="/preferences.js?v=pl-20261215-r1" defer></script>
+    <script src="/time-ago.js?v=pl-20261215-r1" defer></script>
+    <script src="/activity.js?v=pl-20261215-r1" defer></script>
+    <script src="/playback-time.js?v=pl-20261215-r1" defer></script>
+    <script src="/app.js?v=pl-20261215-r1" defer></script>
+    <script src="/infinidysk.js?v=pl-20261215-r1" defer></script>
+    <script src="/transcoder.js?v=pl-20261215-r1" defer></script>
+    <script src="/restart.js?v=pl-20261215-r1" defer></script>
+    <script src="/notifications.js?v=pl-20261215-r1" defer></script>
+    <script src="/connections.js?v=pl-20261215-r1" defer></script>
+    <script src="/settings.js?v=pl-20261215-r1" defer></script>
+    <script src="/stats.js?v=pl-20261215-r1" defer></script>
+    <script src="/theme-effects.js?v=pl-20261215-r1" defer></script>
+    <script src="/account.js?v=pl-20261215-r1" defer></script>
+    <script src="/library.js?v=pl-20261215-r1" defer></script>
+    <script src="/jobs.js?v=pl-20261215-r1" defer></script>
+    <script src="/subtitles.js?v=pl-20261215-r1" defer></script>
+    <script src="/broadcast.js?v=pl-20261215-r1" defer></script>
   </head>
   <body>
     <header class="topbar view-banner">
@@ -40,90 +41,90 @@
         <div class="section-heading">
           <div>
             <p class="eyebrow">Silo API Server</p>
-            <h2 id="resources-heading">Server pulse</h2>
-            <p id="server-build" class="metric-detail">Build unavailable</p>
+            <h2 id="resources-heading">Puls serwera</h2>
+            <p id="server-build" class="metric-detail">Wersja niedostępna</p>
           </div>
-          <span id="connection-status" class="live-indicator status-offline" role="status" aria-label="Disconnected"></span>
+          <span id="connection-status" class="live-indicator status-offline" role="status" aria-label="Rozłączono"></span>
         </div>
 
-        <p id="resources-freshness" class="freshness">System: Awaiting data</p>
-        <div class="range-picker" role="group" aria-label="Chart range"></div>
+        <p id="resources-freshness" class="freshness">System: oczekiwanie na dane</p>
+        <div class="range-picker" role="group" aria-label="Zakres wykresu"></div>
         <article class="disk-panel" aria-labelledby="disk-heading">
           <div class="disk-heading">
             <div>
-              <p class="eyebrow">Storage</p>
-              <h3 id="disk-heading">Disk usage</h3>
+              <p class="eyebrow">Dyski</p>
+              <h3 id="disk-heading">Zajętość dysków</h3>
             </div>
           </div>
           <div id="disk-list" class="disk-list">
-            <p class="disk-empty">Awaiting sample</p>
+            <p class="disk-empty">Oczekiwanie na pomiar</p>
           </div>
         </article>
 
         <div class="metric-grid">
           <article class="metric-panel cpu-panel" aria-labelledby="cpu-heading">
-            <div class="metric-section-heading"><p class="eyebrow">Processor</p><h3 id="cpu-heading">CPU usage</h3></div>
+            <div class="metric-section-heading"><p class="eyebrow">Procesor</p><h3 id="cpu-heading">Użycie CPU</h3></div>
             <div class="metric-header">
               <div>
                 <strong id="cpu-value">--%</strong>
               </div>
-              <span id="cpu-detail" class="metric-detail">Awaiting sample</span>
+              <span id="cpu-detail" class="metric-detail">Oczekiwanie na pomiar</span>
             </div>
             <div class="chart-wrap">
-              <svg id="cpu-chart" class="chart" viewBox="0 0 600 170" preserveAspectRatio="none" role="img" aria-label="CPU usage"></svg>
+              <svg id="cpu-chart" class="chart" viewBox="0 0 600 170" preserveAspectRatio="none" role="img" aria-label="Użycie CPU"></svg>
               <div class="chart-scale" aria-hidden="true"><span>100</span><span>50</span><span>0</span></div>
             </div>
-            <div class="chart-footer"><span id="cpu-range-start">Starting now</span><span>Now</span></div>
+            <div class="chart-footer"><span id="cpu-range-start">Rozpoczęte teraz</span><span>Teraz</span></div>
             <div class="cpu-processes">
-              <h3>Top CPU processes</h3>
-              <div id="cpu-process-list">Awaiting sample</div>
+              <h3>Procesy najbardziej obciążające CPU</h3>
+              <div id="cpu-process-list">Oczekiwanie na pomiar</div>
             </div>
           </article>
 
           <article class="metric-panel network-panel" aria-labelledby="network-heading">
-            <div class="metric-section-heading"><p class="eyebrow">Network</p><h3 id="network-heading">Bandwidth</h3></div>
-            <p id="network-freshness" class="freshness is-stale" hidden>Bandwidth sample stale or unavailable</p>
+            <div class="metric-section-heading"><p class="eyebrow">Sieć</p><h3 id="network-heading">Przepustowość</h3></div>
+            <p id="network-freshness" class="freshness is-stale" hidden>Pomiar przepustowości nieaktualny lub niedostępny</p>
             <div class="metric-header network-header">
               <div class="network-values">
                 <span class="network-value network-download">
-                  <span class="network-direction">Download</span>
+                  <span class="network-direction">Pobieranie</span>
                   <strong id="download-value">--</strong>
                 </span>
                 <span class="network-value network-upload">
-                  <span class="network-direction">Upload</span>
+                  <span class="network-direction">Wysyłanie</span>
                   <strong id="upload-value">--</strong>
                 </span>
               </div>
-              <span id="network-detail" class="metric-detail">System bandwidth</span>
+              <span id="network-detail" class="metric-detail">Przepustowość systemu</span>
             </div>
             <div class="chart-wrap">
-              <svg id="network-chart" class="chart" viewBox="0 0 600 170" preserveAspectRatio="none" role="img" aria-label="System download and upload bandwidth"></svg>
+              <svg id="network-chart" class="chart" viewBox="0 0 600 170" preserveAspectRatio="none" role="img" aria-label="Przepustowość pobierania i wysyłania systemu"></svg>
               <div class="chart-scale" aria-hidden="true">
                 <span id="network-scale-max">--</span><span id="network-scale-mid">--</span><span>0</span>
               </div>
             </div>
-            <div class="chart-footer"><span id="network-range-start">Starting now</span><span>Now</span></div>
+            <div class="chart-footer"><span id="network-range-start">Rozpoczęte teraz</span><span>Teraz</span></div>
           </article>
 
           <article class="metric-panel ifd-panel" aria-labelledby="ifd-heading" hidden>
             <div class="ifd-section-heading">
               <div class="metric-section-heading ifd-heading"><p class="eyebrow">Usenet</p><h3 id="ifd-heading">InfiniDysk</h3></div>
-              <span id="ifd-status" class="status status-waiting" role="status">Connecting</span>
+              <span id="ifd-status" class="status status-waiting" role="status">Łączenie</span>
             </div>
             <p id="ifd-message" class="freshness" role="status" hidden></p>
             <div class="ifd-values">
-              <div class="ifd-fetched"><span class="network-direction">Fetched</span><strong id="ifd-fetched">--</strong></div>
-              <div class="ifd-served"><span class="network-direction">Served</span><strong id="ifd-served">--</strong></div>
-              <div class="ifd-connections"><span class="network-direction">Connections</span><strong id="ifd-connections">--</strong><span class="metric-detail">in use</span></div>
+              <div class="ifd-fetched"><span class="network-direction">Pobrane</span><strong id="ifd-fetched">--</strong></div>
+              <div class="ifd-served"><span class="network-direction">Serwowane</span><strong id="ifd-served">--</strong></div>
+              <div class="ifd-connections"><span class="network-direction">Połączenia</span><strong id="ifd-connections">--</strong><span class="metric-detail">zajęte</span></div>
             </div>
             <div class="chart-wrap">
-              <svg id="ifd-chart" class="chart" viewBox="0 0 600 170" preserveAspectRatio="none" role="img" aria-label="InfiniDysk fetched and served throughput"></svg>
+              <svg id="ifd-chart" class="chart" viewBox="0 0 600 170" preserveAspectRatio="none" role="img" aria-label="Przepustowość pobierania i serwowania InfiniDysk"></svg>
               <div class="chart-scale" aria-hidden="true"><span id="ifd-scale-max">--</span><span id="ifd-scale-mid">--</span><span>0</span></div>
             </div>
-            <div class="chart-footer"><span id="ifd-range-start">Starting now</span><span id="ifd-chart-time">Now</span></div>
+            <div class="chart-footer"><span id="ifd-range-start">Rozpoczęte teraz</span><span id="ifd-chart-time">Teraz</span></div>
             <div class="ifd-files">
-              <div class="ifd-files-heading"><h3>Active files</h3><span id="ifd-file-count" class="metric-detail">--</span></div>
-              <p id="ifd-files-message" class="metric-detail">Awaiting data</p>
+              <div class="ifd-files-heading"><h3>Aktywne pliki</h3><span id="ifd-file-count" class="metric-detail">--</span></div>
+              <p id="ifd-files-message" class="metric-detail">Oczekiwanie na dane</p>
               <ul id="ifd-file-list" class="ifd-file-list"></ul>
             </div>
           </article>
@@ -131,16 +132,16 @@
           <article class="metric-panel ram-panel">
             <div class="metric-header">
               <div>
-                <span class="metric-name">Memory</span>
+                <span class="metric-name">Pamięć</span>
                 <strong id="ram-value">--%</strong>
               </div>
-              <span id="ram-detail" class="metric-detail">Awaiting sample</span>
+              <span id="ram-detail" class="metric-detail">Oczekiwanie na pomiar</span>
             </div>
             <div class="chart-wrap">
-              <svg id="ram-chart" class="chart" viewBox="0 0 600 170" preserveAspectRatio="none" role="img" aria-label="Memory usage"></svg>
+              <svg id="ram-chart" class="chart" viewBox="0 0 600 170" preserveAspectRatio="none" role="img" aria-label="Użycie pamięci"></svg>
               <div class="chart-scale" aria-hidden="true"><span>100</span><span>50</span><span>0</span></div>
             </div>
-            <div class="chart-footer"><span id="ram-range-start">Starting now</span><span>Now</span></div>
+            <div class="chart-footer"><span id="ram-range-start">Rozpoczęte teraz</span><span>Teraz</span></div>
           </article>
         </div>
         <p id="resource-message" class="inline-message" hidden></p>
@@ -149,16 +150,16 @@
       <section class="nodes-section" data-view="infrastructure" aria-labelledby="nodes-heading" hidden>
         <div class="section-heading">
           <div>
-            <p class="eyebrow">Playback infrastructure</p>
-            <h2 id="nodes-heading">Stream nodes</h2>
+            <p class="eyebrow">Infrastruktura odtwarzania</p>
+            <h2 id="nodes-heading">Węzły strumieniowania</h2>
           </div>
-          <span id="node-summary" class="metric-detail" role="status">Checking nodes</span>
+          <span id="node-summary" class="metric-detail" role="status">Sprawdzanie węzłów</span>
         </div>
-        <p id="nodes-freshness" class="freshness">Nodes: Awaiting data</p>
-        <div class="range-picker" role="group" aria-label="Chart range"></div>
+        <p id="nodes-freshness" class="freshness">Węzły: oczekiwanie na dane</p>
+        <div class="range-picker" role="group" aria-label="Zakres wykresu"></div>
         <div id="nodes" class="node-grid" aria-live="polite">
           <div class="empty-state">
-            <strong>Loading node status</strong>
+            <strong>Ładowanie stanu węzłów</strong>
           </div>
         </div>
       </section>
@@ -166,15 +167,15 @@
       <section class="jobs-section" data-view="tasks" aria-labelledby="jobs-heading" hidden>
         <div class="section-heading">
           <div>
-            <p class="eyebrow">Server activity</p>
-            <h2 id="jobs-heading">Active tasks</h2>
+            <p class="eyebrow">Aktywność serwera</p>
+            <h2 id="jobs-heading">Aktywne zadania</h2>
           </div>
-          <span id="jobs-summary" class="metric-detail" role="status">Checking tasks</span>
+          <span id="jobs-summary" class="metric-detail" role="status">Sprawdzanie zadań</span>
         </div>
-        <p id="jobs-freshness" class="freshness">Tasks: Awaiting data</p>
+        <p id="jobs-freshness" class="freshness">Zadania: oczekiwanie na dane</p>
         <div id="jobs" class="jobs-groups" aria-live="polite">
           <div class="empty-state">
-            <strong>Loading active tasks</strong>
+            <strong>Ładowanie aktywnych zadań</strong>
           </div>
         </div>
       </section>
@@ -182,133 +183,133 @@
       <section class="subtitles-section" data-view="subtitles" aria-labelledby="subtitles-heading" hidden>
         <div class="section-heading">
           <div>
-            <p class="eyebrow">Stored in Silo</p>
-            <h2 id="subtitles-heading">Subtitles</h2>
+            <p class="eyebrow">Przechowywane w Silo</p>
+            <h2 id="subtitles-heading">Napisy</h2>
           </div>
-          <span id="subtitles-summary" class="metric-detail" role="status">Loading</span>
+          <span id="subtitles-summary" class="metric-detail" role="status">Ładowanie</span>
         </div>
         <div id="subtitle-ai" class="subtitle-ai" aria-live="polite"></div>
-        <h3 class="subtitle-list-heading">Stored subtitles</h3>
+        <h3 class="subtitle-list-heading">Zapisane napisy</h3>
         <form id="subtitle-filters" class="subtitle-filters" role="search">
-          <label><span class="visually-hidden">Source</span><select id="subtitle-provider">
-            <option value="">All sources</option>
-            <option value="translated">AI translated</option>
-            <option value="transcribed">AI transcribed</option>
-            <option value="upload">Uploaded</option>
+          <label><span class="visually-hidden">Źródło</span><select id="subtitle-provider">
+            <option value="">Wszystkie źródła</option>
+            <option value="translated">Tłumaczenie AI</option>
+            <option value="transcribed">Transkrypcja AI</option>
+            <option value="upload">Wgrane</option>
             <option value="opensubtitles">OpenSubtitles</option>
             <option value="subdl">SubDL</option>
             <option value="subsource">SubSource</option>
           </select></label>
-          <label><span class="visually-hidden">Language</span><input id="subtitle-language" type="search" placeholder="Language (pl, en)" maxlength="20" autocomplete="off"></label>
-          <label class="subtitle-query"><span class="visually-hidden">Search release names</span><input id="subtitle-query" type="search" placeholder="Search release name" maxlength="200" autocomplete="off"></label>
+          <label><span class="visually-hidden">Język</span><input id="subtitle-language" type="search" placeholder="Język (pl, en)" maxlength="20" autocomplete="off"></label>
+          <label class="subtitle-query"><span class="visually-hidden">Szukaj po nazwach wydań</span><input id="subtitle-query" type="search" placeholder="Szukaj po nazwie wydania" maxlength="200" autocomplete="off"></label>
         </form>
         <p id="subtitle-status" class="inline-message" role="status"></p>
         <ol id="subtitle-list" class="job-list subtitle-list"></ol>
-        <button id="subtitle-more" class="settings-command" type="button" hidden>Show more</button>
+        <button id="subtitle-more" class="settings-command" type="button" hidden>Pokaż więcej</button>
       </section>
 
       <section class="sessions-section" data-view="playing" aria-labelledby="sessions-heading" hidden>
         <div class="section-heading">
           <div>
-            <p class="eyebrow">Live sessions</p>
-            <h2 id="sessions-heading">Now Playing</h2>
+            <p class="eyebrow">Sesje na żywo</p>
+            <h2 id="sessions-heading">Teraz odtwarzane</h2>
           </div>
           <div class="playback-toolbar">
             <div class="playback-actions">
-              <button id="playback-select" type="button" aria-pressed="false" aria-label="Select sessions to terminate" title="Select sessions to terminate"><span class="ui-icon icon-select-sessions" aria-hidden="true"></span></button>
-              <button id="playback-terminate" type="button" hidden disabled>Terminate (0)</button>
+              <button id="playback-select" type="button" aria-pressed="false" aria-label="Zaznacz sesje do zatrzymania" title="Zaznacz sesje do zatrzymania"><span class="ui-icon icon-select-sessions" aria-hidden="true"></span></button>
+              <button id="playback-terminate" type="button" hidden disabled>Zatrzymaj (0)</button>
             </div>
-            <span id="session-count" class="metric-detail" role="status">0 streams</span>
+            <span id="session-count" class="metric-detail" role="status">0 strumieni</span>
             <div class="playback-end">
-              <button id="broadcast-open" class="icon-button" type="button" aria-label="Send a message to everyone" title="Send a message to everyone"><span class="ui-icon icon-broadcast" aria-hidden="true"></span></button>
-              <button id="playback-history" class="icon-button" type="button" aria-label="Playback history" title="Playback history"><span class="ui-icon icon-history" aria-hidden="true"></span></button>
+              <button id="broadcast-open" class="icon-button" type="button" aria-label="Wyślij wiadomość do wszystkich" title="Wyślij wiadomość do wszystkich"><span class="ui-icon icon-broadcast" aria-hidden="true"></span></button>
+              <button id="playback-history" class="icon-button" type="button" aria-label="Historia odtwarzania" title="Historia odtwarzania"><span class="ui-icon icon-history" aria-hidden="true"></span></button>
             </div>
           </div>
         </div>
         <p id="session-message" class="inline-message" role="status" hidden></p>
-        <div class="freshness-group"><p id="silo-freshness" class="freshness">Silo: Awaiting data</p></div>
+        <div class="freshness-group"><p id="silo-freshness" class="freshness">Silo: oczekiwanie na dane</p></div>
         <div id="sessions" class="sessions-grid" aria-live="polite">
           <div class="empty-state">
             <span class="empty-icon" aria-hidden="true"><span class="ui-icon icon-playing"></span></span>
-            <strong>Checking active streams</strong>
-            <span>Playback sessions will appear here.</span>
+            <strong>Sprawdzanie aktywnych strumieni</strong>
+            <span>Tutaj pojawią się sesje odtwarzania.</span>
           </div>
         </div>
       </section>
       <section class="activity-section" data-view="history" aria-labelledby="activity-heading" hidden>
           <div class="activity-heading">
-            <button id="activity-back" class="icon-button" type="button" aria-label="Back to Now Playing" title="Back to Now Playing"><span class="ui-icon icon-back" aria-hidden="true"></span></button>
-            <h2 id="activity-heading" tabindex="-1">History</h2>
+            <button id="activity-back" class="icon-button" type="button" aria-label="Wróć do Teraz odtwarzane" title="Wróć do Teraz odtwarzane"><span class="ui-icon icon-back" aria-hidden="true"></span></button>
+            <h2 id="activity-heading" tabindex="-1">Historia</h2>
           </div>
-          <p id="activity-status" class="inline-message" role="status">Loading activity...</p>
+          <p id="activity-status" class="inline-message" role="status">Ładowanie aktywności...</p>
           <ol id="activity-list" class="activity-list"></ol>
-          <button id="activity-more" class="settings-command" type="button" hidden>Show more</button>
+          <button id="activity-more" class="settings-command" type="button" hidden>Pokaż więcej</button>
       </section>
       <section class="stats-section" data-view="stats" aria-labelledby="stats-heading" hidden>
         <div class="section-heading">
           <div>
             <p class="eyebrow">Silo</p>
-            <h2 id="stats-heading">Watch statistics</h2>
+            <h2 id="stats-heading">Statystyki oglądania</h2>
           </div>
         </div>
         <div id="stats-root" class="stats-root" aria-live="polite"></div>
       </section>
       <section class="settings-section" data-view="settings" aria-labelledby="settings-heading" hidden>
         <div class="section-heading">
-          <div><h2 id="settings-heading">Settings</h2></div>
-          <button id="reset-settings" class="settings-command" type="button">Reset all</button>
+          <div><h2 id="settings-heading">Ustawienia</h2></div>
+          <button id="reset-settings" class="settings-command" type="button">Resetuj wszystko</button>
         </div>
         <div class="settings-actions">
-          <button id="settings-restart-server" class="restart-server" type="button" aria-controls="settings-restart-confirm" aria-expanded="false"><span class="ui-icon icon-rotate" aria-hidden="true"></span><span>Restart Server</span></button>
+          <button id="settings-restart-server" class="restart-server" type="button" aria-controls="settings-restart-confirm" aria-expanded="false"><span class="ui-icon icon-rotate" aria-hidden="true"></span><span>Restart serwera</span></button>
         </div>
-        <div id="settings-restart-confirm" class="settings-restart-confirm" role="group" aria-label="Confirm restart" hidden>
-          <p>Restart Silo? It shuts down and comes back only if Docker or systemd restarts it. Active streams will be interrupted.</p>
+        <div id="settings-restart-confirm" class="settings-restart-confirm" role="group" aria-label="Potwierdź restart" hidden>
+          <p>Zrestartować Silo? Serwer się wyłączy i wróci tylko wtedy, gdy uruchomi go ponownie Docker albo systemd. Aktywne strumienie zostaną przerwane.</p>
           <div class="restart-actions">
-            <button id="settings-restart-confirm-cancel" class="settings-command" type="button">Cancel</button>
+            <button id="settings-restart-confirm-cancel" class="settings-command" type="button">Anuluj</button>
             <button id="settings-restart-confirm-go" class="restart-now" type="button">Restart</button>
           </div>
         </div>
         <div id="settings-restart-banner" class="settings-restart-banner" role="status" hidden>
           <div class="settings-restart-copy">
-            <strong id="settings-restart-title">Silo restart required</strong>
-            <span id="settings-restart-message">Some saved settings will take effect after Silo is restarted.</span>
+            <strong id="settings-restart-title">Wymagany restart Silo</strong>
+            <span id="settings-restart-message">Część zapisanych ustawień zadziała dopiero po restarcie Silo.</span>
           </div>
           <div class="restart-actions">
-            <button id="settings-restart-cancel" class="settings-command" type="button" hidden>Cancel</button>
-            <button id="settings-restart-now" class="restart-now" type="button"><span class="ui-icon icon-nodes" aria-hidden="true"></span><span id="settings-restart-button-label">Restart now</span></button>
+            <button id="settings-restart-cancel" class="settings-command" type="button" hidden>Anuluj</button>
+            <button id="settings-restart-now" class="restart-now" type="button"><span class="ui-icon icon-nodes" aria-hidden="true"></span><span id="settings-restart-button-label">Restartuj teraz</span></button>
           </div>
         </div>
         <div id="account-bar" class="account-bar" hidden>
-          <span>Signed in as <strong id="account-name"></strong></span>
-          <button id="account-signout" class="settings-command" type="button">Sign out</button>
+          <span>Zalogowano jako <strong id="account-name"></strong></span>
+          <button id="account-signout" class="settings-command" type="button">Wyloguj</button>
         </div>
         <section id="launch-card" class="launch-card" aria-labelledby="launch-heading" hidden>
-          <h3 id="launch-heading">Open from Silo</h3>
-          <p>With the Siloscope plugin installed in Silo, paste this secret into the plugin's <strong>Launch secret</strong> (Admin → Plugins → Siloscope). Siloscope in Silo's sidebar then opens already signed in.</p>
+          <h3 id="launch-heading">Otwieranie z Silo</h3>
+          <p>Gdy plugin Siloscope jest zainstalowany w Silo, wklej ten sekret w jego pole <strong>Launch secret</strong> (Admin → Plugins → Siloscope). Siloscope w menu Silo otworzy się wtedy od razu zalogowany.</p>
           <div class="launch-secret-row">
             <input id="launch-secret" class="launch-secret" type="password" readonly autocomplete="off" spellcheck="false" aria-label="Launch secret">
-            <button id="launch-reveal" class="restart-server" type="button" aria-pressed="false">Show</button>
-            <button id="launch-copy" class="restart-server" type="button">Copy</button>
+            <button id="launch-reveal" class="restart-server" type="button" aria-pressed="false">Pokaż</button>
+            <button id="launch-copy" class="restart-server" type="button">Kopiuj</button>
           </div>
           <div class="launch-footer">
             <span id="launch-last"></span>
-            <button id="launch-regenerate" class="settings-command" type="button">Make a new secret</button>
+            <button id="launch-regenerate" class="settings-command" type="button">Utwórz nowy sekret</button>
           </div>
-          <div id="launch-regenerate-confirm" class="settings-restart-confirm" role="group" aria-label="Confirm new secret" hidden>
-            <p>Make a new secret? Silo's link stops signing you in until you paste the new secret into the plugin.</p>
+          <div id="launch-regenerate-confirm" class="settings-restart-confirm" role="group" aria-label="Potwierdź nowy sekret" hidden>
+            <p>Utworzyć nowy sekret? Link w Silo przestanie cię logować, dopóki nie wkleisz nowego sekretu do pluginu.</p>
             <div class="restart-actions">
-              <button id="launch-regenerate-cancel" class="settings-command" type="button">Cancel</button>
-              <button id="launch-regenerate-go" class="restart-now" type="button">Make new</button>
+              <button id="launch-regenerate-cancel" class="settings-command" type="button">Anuluj</button>
+              <button id="launch-regenerate-go" class="restart-now" type="button">Utwórz nowy</button>
             </div>
           </div>
           <p id="launch-status" class="launch-status" role="status"></p>
         </section>
-        <div id="settings-menu" class="settings-menu" aria-label="Tab settings"></div>
+        <div id="settings-menu" class="settings-menu" aria-label="Ustawienia karty"></div>
         <div id="settings-editor" hidden>
           <div class="settings-editor-heading">
-            <button id="settings-back" class="icon-button" type="button" title="Back to settings" aria-label="Back to settings"><span class="ui-icon icon-back" aria-hidden="true"></span></button>
+            <button id="settings-back" class="icon-button" type="button" title="Wróć do ustawień" aria-label="Wróć do ustawień"><span class="ui-icon icon-back" aria-hidden="true"></span></button>
             <h3 id="settings-group-heading" tabindex="-1"></h3>
-            <button id="reset-tab-settings" class="settings-command" type="button">Reset tab</button>
+            <button id="reset-tab-settings" class="settings-command" type="button">Resetuj kartę</button>
           </div>
           <div id="settings-options"></div>
         </div>
@@ -316,21 +317,21 @@
       </section>
       <section class="library-section" data-view="library" aria-labelledby="library-heading" hidden>
         <div class="section-heading">
-          <div><h2 id="library-heading">Library</h2></div>
-          <button id="library-refresh" class="icon-button" type="button" title="Refresh library status" aria-label="Refresh library status"><span class="ui-icon icon-refresh" aria-hidden="true"></span></button>
+          <div><h2 id="library-heading">Biblioteka</h2></div>
+          <button id="library-refresh" class="icon-button" type="button" title="Odśwież stan biblioteki" aria-label="Odśwież stan biblioteki"><span class="ui-icon icon-refresh" aria-hidden="true"></span></button>
         </div>
-        <p class="library-intro metric-detail">Find a movie or episode in Radarr or Sonarr and replace a bad file: Siloscope deletes it, blocklists its release, and searches for another. Library sizes and stats are in <strong>Stats › Libraries</strong>.</p>
+        <p class="library-intro metric-detail">Znajdź film lub odcinek w Radarr albo Sonarr i podmień wadliwy plik: Siloscope go usuwa, blokuje jego wydanie i szuka innego. Rozmiary bibliotek i statystyki są w <strong>Statystyki › Biblioteki</strong>.</p>
         <p id="library-setup" class="inline-message library-setup" hidden></p>
         <form id="library-search" role="search">
-          <fieldset class="library-sources"><legend class="visually-hidden">Library source</legend><label><input type="radio" name="library-source" value="radarr" checked>Movies</label><label><input type="radio" name="library-source" value="sonarr">TV</label></fieldset>
-          <label class="library-query-label"><span class="visually-hidden">Search existing library</span><input id="library-query" type="search" placeholder="Search library" maxlength="200" autocomplete="off"></label>
+          <fieldset class="library-sources"><legend class="visually-hidden">Źródło biblioteki</legend><label><input type="radio" name="library-source" value="radarr" checked>Filmy</label><label><input type="radio" name="library-source" value="sonarr">Seriale</label></fieldset>
+          <label class="library-query-label"><span class="visually-hidden">Szukaj w bibliotece</span><input id="library-query" type="search" placeholder="Szukaj w bibliotece" maxlength="200" autocomplete="off"></label>
         </form>
-        <div class="library-series-heading"><button id="library-back" class="icon-button" type="button" aria-label="Back to series search" title="Back to series search" hidden><span class="ui-icon icon-back" aria-hidden="true"></span></button><h3 id="library-series"></h3></div>
+        <div class="library-series-heading"><button id="library-back" class="icon-button" type="button" aria-label="Wróć do wyszukiwania seriali" title="Wróć do wyszukiwania seriali" hidden><span class="ui-icon icon-back" aria-hidden="true"></span></button><h3 id="library-series"></h3></div>
         <p id="library-status" class="inline-message" role="status"></p>
         <ol id="library-results" class="library-list"></ol>
-        <button id="library-more" class="settings-command" type="button" hidden>Show more</button>
+        <button id="library-more" class="settings-command" type="button" hidden>Pokaż więcej</button>
         <div id="library-operations-area">
-          <div class="library-operation-heading"><h3>Recent replacements</h3></div>
+          <div class="library-operation-heading"><h3>Ostatnie podmiany</h3></div>
           <p id="library-operation-status" class="inline-message" role="status"></p>
           <ol id="library-operations" class="library-list"></ol>
         </div>
@@ -338,33 +339,33 @@
     </main>
 
     <dialog id="replacement-dialog" aria-labelledby="replacement-heading">
-      <h2 id="replacement-heading" tabindex="-1">Replace file?</h2>
+      <h2 id="replacement-heading" tabindex="-1">Podmienić plik?</h2>
       <strong id="replacement-title"></strong>
       <p id="replacement-file" class="metric-detail"></p>
       <p id="replacement-release"></p>
-      <p>The current file will be deleted and its release blocklisted before an automatic search. For an episode from a season pack, the whole pack release will be blocklisted. This can interrupt playback. No replacement is guaranteed.</p>
+      <p>Obecny plik zostanie usunięty, a jego wydanie zablokowane przed automatycznym wyszukiwaniem. Dla odcinka z paczki sezonu zablokowane zostanie wydanie całej paczki. Może to przerwać odtwarzanie. Zamiennik nie jest gwarantowany.</p>
       <p id="replacement-status" class="inline-message" role="status"></p>
-      <div class="dialog-actions"><button id="replacement-cancel" class="settings-command" type="button">Cancel</button><button id="replacement-confirm" class="settings-command" type="button">Delete and search</button></div>
+      <div class="dialog-actions"><button id="replacement-cancel" class="settings-command" type="button">Anuluj</button><button id="replacement-confirm" class="settings-command" type="button">Usuń i szukaj</button></div>
     </dialog>
 
     <dialog id="broadcast-dialog" aria-labelledby="broadcast-heading">
       <form id="broadcast-form" novalidate>
-        <h2 id="broadcast-heading">Send a message</h2>
-        <fieldset class="broadcast-kinds"><legend class="visually-hidden">How to send</legend><label><input type="radio" name="broadcast-kind" value="screen" checked>On screen</label><label><input type="radio" name="broadcast-kind" value="email">Email</label></fieldset>
+        <h2 id="broadcast-heading">Wyślij wiadomość</h2>
+        <fieldset class="broadcast-kinds"><legend class="visually-hidden">Jak wysłać</legend><label><input type="radio" name="broadcast-kind" value="screen" checked>Na ekranie</label><label><input type="radio" name="broadcast-kind" value="email">E-mail</label></fieldset>
         <p id="broadcast-note" class="metric-detail broadcast-note"></p>
-        <label id="broadcast-title-label" class="broadcast-field">Title (optional)<input id="broadcast-title" type="text" maxlength="256" autocomplete="off"></label>
-        <label class="broadcast-field">Message<textarea id="broadcast-message" rows="4" maxlength="2048"></textarea></label>
-        <div class="broadcast-recipients-heading"><h3 id="broadcast-recipients-heading">People watching now</h3><button id="broadcast-toggle-all" class="settings-command" type="button" hidden>Select all / none</button></div>
+        <label id="broadcast-title-label" class="broadcast-field">Tytuł (opcjonalnie)<input id="broadcast-title" type="text" maxlength="256" autocomplete="off"></label>
+        <label class="broadcast-field">Wiadomość<textarea id="broadcast-message" rows="4" maxlength="2048"></textarea></label>
+        <div class="broadcast-recipients-heading"><h3 id="broadcast-recipients-heading">Kto teraz ogląda</h3><button id="broadcast-toggle-all" class="settings-command" type="button" hidden>Zaznacz wszystko / nic</button></div>
         <div id="broadcast-recipients" class="broadcast-recipients"></div>
         <p id="broadcast-status" class="inline-message" role="status"></p>
         <ol id="broadcast-results" class="broadcast-results"></ol>
-        <div class="dialog-actions"><button id="broadcast-close" class="settings-command" type="button">Close</button><button id="broadcast-send" class="settings-command" type="submit" disabled>Send</button></div>
-        <h3 class="broadcast-recent-heading">Recently sent</h3>
+        <div class="dialog-actions"><button id="broadcast-close" class="settings-command" type="button">Zamknij</button><button id="broadcast-send" class="settings-command" type="submit" disabled>Wyślij</button></div>
+        <h3 class="broadcast-recent-heading">Ostatnio wysłane</h3>
         <ol id="broadcast-recent" class="broadcast-recent"></ol>
       </form>
     </dialog>
 
-    <nav class="bottom-tabs" aria-label="Monitor views">
+    <nav class="bottom-tabs" aria-label="Widoki monitora">
       <div class="tab-list" role="tablist">
         <button id="system-tab" class="tab-button active" type="button" role="tab" aria-selected="true" data-tab="system">
           <span class="ui-icon tab-icon icon-system" aria-hidden="true"></span>
@@ -373,36 +374,36 @@
         <button id="playing-tab" class="tab-button" type="button" role="tab" aria-selected="false" data-tab="playing">
           <span class="tab-icon-wrap">
             <span class="ui-icon tab-icon icon-playing" aria-hidden="true"></span>
-            <span id="playing-badge" class="tab-badge" aria-label="Active streams" hidden>0</span>
+            <span id="playing-badge" class="tab-badge" aria-label="Aktywne strumienie" hidden>0</span>
           </span>
-          <span>Playing</span>
+          <span>Odtwarzanie</span>
         </button>
-        <button id="stats-tab" class="tab-button" type="button" role="tab" aria-selected="false" data-tab="stats"><span class="ui-icon tab-icon icon-stats" aria-hidden="true"></span><span>Stats</span></button>
+        <button id="stats-tab" class="tab-button" type="button" role="tab" aria-selected="false" data-tab="stats"><span class="ui-icon tab-icon icon-stats" aria-hidden="true"></span><span>Statystyki</span></button>
         <button id="infrastructure-tab" class="tab-button" type="button" role="tab" aria-selected="false" data-tab="infrastructure">
           <span class="tab-icon-wrap">
             <span class="ui-icon tab-icon icon-nodes" aria-hidden="true"></span>
-            <span id="nodes-badge" class="tab-badge" aria-label="Active transcode jobs" hidden>0</span>
+            <span id="nodes-badge" class="tab-badge" aria-label="Aktywne transkodowania" hidden>0</span>
           </span>
-          <span>Nodes</span>
+          <span>Węzły</span>
         </button>
         <button id="tasks-tab" class="tab-button" type="button" role="tab" aria-selected="false" data-tab="tasks">
           <span class="tab-icon-wrap">
             <span class="ui-icon tab-icon icon-tasks" aria-hidden="true"></span>
-            <span id="tasks-badge" class="tab-badge" aria-label="Active tasks" hidden>0</span>
+            <span id="tasks-badge" class="tab-badge" aria-label="Aktywne zadania" hidden>0</span>
           </span>
-          <span>Tasks</span>
+          <span>Zadania</span>
         </button>
         <button id="subtitles-tab" class="tab-button" type="button" role="tab" aria-selected="false" data-tab="subtitles">
           <span class="tab-icon-wrap">
             <span class="ui-icon tab-icon icon-subtitles" aria-hidden="true"></span>
-            <span id="subtitles-badge" class="tab-badge" aria-label="AI subtitle jobs" hidden>0</span>
+            <span id="subtitles-badge" class="tab-badge" aria-label="Zadania napisów AI" hidden>0</span>
           </span>
-          <span>Subtitles</span>
+          <span>Napisy</span>
         </button>
-        <button id="library-tab" class="tab-button" type="button" role="tab" aria-selected="false" data-tab="library"><span class="ui-icon tab-icon icon-library" aria-hidden="true"></span><span>Library</span></button>
+        <button id="library-tab" class="tab-button" type="button" role="tab" aria-selected="false" data-tab="library"><span class="ui-icon tab-icon icon-library" aria-hidden="true"></span><span>Biblioteka</span></button>
         <button id="settings-tab" class="tab-button" type="button" role="tab" aria-selected="false" data-tab="settings">
           <span class="ui-icon tab-icon icon-settings" aria-hidden="true"></span>
-          <span>Settings</span>
+          <span>Ustawienia</span>
         </button>
       </div>
     </nav>
