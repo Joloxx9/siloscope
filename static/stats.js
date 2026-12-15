@@ -47,9 +47,10 @@ const MonitorStats = (() => {
 
   function duration(seconds) {
     const total = Math.round(Math.max(0, Number(seconds) || 0) / 60);
-    if (total >= 60 * 24) return `${Math.floor(total / 1440)} d ${Math.floor((total % 1440) / 60)} godz.`;
-    if (total >= 60) return `${Math.floor(total / 60)} godz. ${total % 60} min`;
-    return `${total} min`;
+    // Compact so a tile's figure fits on one line: "23h 29m", "2d 4h", "45m".
+    if (total >= 60 * 24) return `${Math.floor(total / 1440)}d ${Math.floor((total % 1440) / 60)}h`;
+    if (total >= 60) return `${Math.floor(total / 60)}h ${total % 60}m`;
+    return `${total}m`;
   }
 
   function relative(ms) {
