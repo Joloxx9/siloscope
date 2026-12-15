@@ -23,16 +23,20 @@
     return typeof build.revision === "string" ? build.revision.slice(0, 8) : "";
   }
 
+  const sameURL = (a, b) => String(a || "").replace(/\/+$/, "") === String(b || "").replace(/\/+$/, "");
+
   function render(info) {
     const stats = info.stats || {};
     const connections = info.connections || {};
     const publicURL = (connections.endpoints || []).find(endpoint => endpoint.kind === "public")?.url || "";
     const overlays = (connections.endpoints || []).filter(endpoint => endpoint.kind === "provider" && endpoint.url)
       .map(endpoint => `${endpoint.display_name || endpoint.provider}: ${endpoint.url}`);
+    const localURL = connections.local_route?.url || info.silo_url || "";
     const rows = [
       ["Adres IP", info.host],
-      ["Adres Silo", info.silo_url],
-      ["Adres lokalny", connections.local_route?.url || ""],
+      ["Adres lokalny", localURL],
+      // Siloscope's own route to Silo, only when it differs from the local address.
+      ["Adres Silo", sameURL(info.silo_url, localURL) ? "" : info.silo_url],
       ["Adres publiczny", publicURL],
       ...overlays.map(value => ["Dostęp zdalny", value]),
       ["Wersja Silo", version(info.build)],
