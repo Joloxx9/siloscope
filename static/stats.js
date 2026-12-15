@@ -553,17 +553,17 @@ const MonitorStats = (() => {
   function filters() {
     const bar = make("div", "stats-filters");
     const group = (name, options, current, onChange) => {
-      const set = make("div", "stats-chips");
-      set.setAttribute("role", "group");
-      set.setAttribute("aria-label", name);
+      const select = make("select", "range-select stats-select", "");
+      select.setAttribute("aria-label", name);
       for (const [value, label] of options) {
-        const button = make("button", value === current ? "stats-filter active" : "stats-filter", label);
-        button.type = "button";
-        button.setAttribute("aria-pressed", String(value === current));
-        button.addEventListener("click", () => onChange(value));
-        set.append(button);
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = label;
+        select.append(option);
       }
-      return set;
+      select.value = current;
+      select.addEventListener("change", () => onChange(select.value));
+      return select;
     };
     if (!state.person && !state.title) {
       bar.append(group("Widok", [["overview", "Przegląd"], ["users", "Użytkownicy"], ["libraries", "Biblioteki"]], state.view, value => { state.view = value; load(); }));

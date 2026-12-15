@@ -1683,7 +1683,8 @@ h2 {
 /* Stats tab */
 .stats-section { max-width: 760px; margin-inline: auto; }
 .stats-root { display: grid; gap: 12px; }
-.stats-filters { display: grid; gap: 8px; }
+.stats-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.stats-select { flex: 1 1 140px; max-width: 220px; }
 .stats-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .stats-filter {
   min-height: 36px; padding: 6px 14px;
@@ -2089,3 +2090,10 @@ button.stats-added-body:focus-visible { outline: 2px solid var(--primary); outli
 .subtitle-delete { color: #ff6b61; }
 .subtitle-action:disabled { opacity: 0.45; cursor: default; }
 #subtitle-status { margin: 4px 0 8px; }
+
+.server-info { margin: 0 0 20px; padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.server-info h3 { margin: 0 0 12px; font-size: 16px; }
+.server-info-list { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr); gap: 8px 16px; margin: 0; }
+.server-info-list dt { color: var(--muted); }
+.server-info-list dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.server-info .metric-detail:empty { display: none; }

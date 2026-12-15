@@ -361,6 +361,7 @@ func (a *application) routes() http.Handler {
 	})
 	mux.HandleFunc("GET /api/resources", a.proxyJSON("resources", "/api/v2/admin/system/resources", resourceCacheTTL))
 	mux.HandleFunc("GET /api/build", a.buildJSON)
+	mux.HandleFunc("GET /api/server-info", a.serverInfoJSON)
 	if a.config.libraryEnabled {
 		mux.HandleFunc("GET /api/library", a.libraryConfig)
 		mux.HandleFunc("GET /api/library/items", a.libraryItems)

@@ -1033,7 +1033,6 @@ function createSessionCard(session) {
   const account = session.username || `Użytkownik ${session.user_id || ""}`.trim();
   // Account first, then the profile watching, as in the history: "Kamil (Marta)".
   const profile = session.profile_name || "";
-  const username = profile && profile !== account ? `${account} (${profile})` : account;
   const footer = elementWithClass("div", "session-footer");
   // Start time and the estimated end time stack on the right,
   // centred as one block against the avatar and username.
@@ -1048,9 +1047,12 @@ function createSessionCard(session) {
     endsLabel.title = `Szacowany koniec: ${ends.toLocaleString("pl-PL", { dateStyle: "medium", timeStyle: "short" })}`;
     when.append(endsLabel);
   }
+  const user = elementWithClass("span", "session-user", account);
+  // The profile part follows the "Profil" card setting.
+  if (profile && profile !== account) user.append(" ", elementWithClass("span", "session-profile", `(${profile})`));
   footer.append(
-    elementWithClass("span", "avatar", username.charAt(0).toUpperCase() || "?"),
-    elementWithClass("span", "session-user", username),
+    elementWithClass("span", "avatar", account.charAt(0).toUpperCase() || "?"),
+    user,
     when,
   );
   copy.append(footer);
