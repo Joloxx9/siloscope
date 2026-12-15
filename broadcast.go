@@ -114,7 +114,8 @@ func (a *application) emailUsers(ctx context.Context) ([]siloUser, error) {
 	return withEmail, nil
 }
 
-func (a *application) liveSessions(ctx context.Context) ([]liveSession, error) {
+// allLiveSessions includes ignored users: a restart reaches them too.
+func (a *application) allLiveSessions(ctx context.Context) ([]liveSession, error) {
 	body, err := a.siloCollection(ctx, "/api/v2/admin/sessions")
 	if err != nil {
 		return nil, err
@@ -122,6 +123,20 @@ func (a *application) liveSessions(ctx context.Context) ([]liveSession, error) {
 	var sessions []liveSession
 	if err := json.Unmarshal(body, &sessions); err != nil {
 		return nil, fmt.Errorf("decode Silo sessions: %w", err)
+	}
+	kept := sessions[:0]
+	for _, session := range sessions {
+		if session.SessionID != "" {
+			kept = append(kept, session)
+		}
+	}
+	return kept, nil
+}
+
+func (a *application) liveSessions(ctx context.Context) ([]liveSession, error) {
+	sessions, err := a.allLiveSessions(ctx)
+	if err != nil {
+		return nil, err
 	}
 	kept := sessions[:0]
 	for _, session := range sessions {

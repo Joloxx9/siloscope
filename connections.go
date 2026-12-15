@@ -62,6 +62,9 @@ var connectionFields = []connectionField{
 	{Key: "RADARR_URL", Group: "Biblioteka", Label: "Adres Radarr", Kind: "url", Placeholder: "http://radarr:7878"},
 	{Key: "RADARR_API_KEY", Group: "Biblioteka", Label: "Klucz API Radarr", Kind: "secret"},
 	{Key: "ARR_REPLACEMENTS_ENABLED", Group: "Biblioteka", Label: "Zezwól na podmianę plików", Kind: "bool", Help: "Pozwala Bibliotece usunąć plik i wyszukać zamiennik."},
+	{Key: "UNRAID_URL", Group: "Unraid", Label: "Adres Unraid", Kind: "url", Placeholder: "https://192.168.1.10", Help: "Do restartu i wyłączania Silo z Ustawień. Certyfikat samopodpisany jest akceptowany."},
+	{Key: "UNRAID_API_KEY", Group: "Unraid", Label: "Klucz API Unraid", Kind: "secret", Help: "Klucz z Settings → Management Access → API Keys, z prawem do zarządzania kontenerami Docker."},
+	{Key: "SILO_CONTAINER", Group: "Unraid", Label: "Kontener Silo", Kind: "text", Placeholder: "Silo", Help: "Nazwa kontenera Silo w Unraid."},
 	{Key: "METRICS_RETENTION_DAYS", Group: "Historia", Label: "Historia zasobów (dni)", Kind: "number", Placeholder: "90", Help: "Jak długo trzymać godzinową historię CPU, pamięci, sieci i węzłów (od 7 do 3650)."},
 }
 

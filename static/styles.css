@@ -2192,3 +2192,17 @@ body {
 .session-action-danger { color: var(--danger, #ff6b61); border-color: color-mix(in srgb, var(--danger, #ff6b61) 45%, transparent); }
 .session-action-note { margin: 0; color: var(--muted); font-size: 12px; }
 .session-action-note:empty { display: none; }
+
+/* Settings "Zasilanie Silo": restart and shutdown with a countdown (server-power.js). */
+.icon-power { --icon-source: url("/icons/power.svg"); }
+.server-power { margin: 0 0 20px; padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); display: grid; gap: 12px; }
+.server-power h3 { margin: 0; font-size: 16px; }
+.server-power .metric-detail { margin: 0; }
+.server-power-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.server-power-off { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
+.server-power .settings-restart-confirm { margin: 0; }
+.server-power-status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 12px 14px; border-radius: 10px; background: color-mix(in srgb, var(--warning) 10%, transparent); }
+.server-power-status[data-phase="done"] { background: color-mix(in srgb, var(--primary) 10%, transparent); }
+.server-power-status[data-phase="failed"] { background: color-mix(in srgb, var(--danger) 12%, transparent); }
+.server-power-status span { flex: 1 1 200px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.server-power-status[hidden] { display: none; }

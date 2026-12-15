@@ -108,6 +108,7 @@ type application struct {
 	broadcast     broadcaster
 	metrics       *metricRecorder
 	connections   *connectionState
+	power         serverPower
 }
 
 func main() {
@@ -417,6 +418,9 @@ func (a *application) routes() http.Handler {
 	mux.HandleFunc("PUT /api/transcoder", a.transcoderSettings)
 	mux.HandleFunc("GET /api/restart-status", a.restartStatus)
 	mux.HandleFunc("POST /api/restart", a.restartServer)
+	mux.HandleFunc("GET /api/server/power", a.serverPowerJSON)
+	mux.HandleFunc("POST /api/server/power", a.serverPowerStart)
+	mux.HandleFunc("POST /api/server/power/cancel", a.serverPowerCancel)
 	mux.HandleFunc("POST /api/playback/terminate", a.terminatePlayback)
 	mux.HandleFunc("POST /api/playback/command", a.playbackCommand)
 

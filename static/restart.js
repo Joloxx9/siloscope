@@ -8,12 +8,6 @@
   const button = document.getElementById("settings-restart-now");
   const buttonLabel = document.getElementById("settings-restart-button-label");
   const cancel = document.getElementById("settings-restart-cancel");
-  // The always-available Restart Server button and its on-page confirmation.
-  const serverButton = document.getElementById("settings-restart-server");
-  const strip = document.getElementById("settings-restart-confirm");
-  const stripCancel = document.getElementById("settings-restart-confirm-cancel");
-  const stripGo = document.getElementById("settings-restart-confirm-go");
-  let stripTimer;
   let pending = false;
   // Restart asks for a second tap on the page itself: browser pop-ups such as
   // confirm() are blocked in embedded web views (nzb360 and similar).
@@ -32,7 +26,6 @@
 
   function render(unavailable = false) {
     banner.hidden = !pending && !restarting && !failure;
-    serverButton.disabled = restarting;
     button.disabled = restarting;
     buttonLabel.textContent = restarting ? "Restartowanie..." : confirming ? "Potwierdź restart" : "Restartuj teraz";
     cancel.hidden = !confirming || restarting;
@@ -98,6 +91,12 @@
       render();
       return;
     }
+    // The countdown in "Zasilanie Silo" asks for confirmation itself.
+    if (window.ServerPower) {
+      window.ServerPower.start("restart");
+      document.getElementById("server-power")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
     if (!confirming) {
       confirming = true;
       failure = "";
@@ -139,35 +138,6 @@
     render();
     refresh();
   }
-
-  function closeStrip() {
-    clearTimeout(stripTimer);
-    strip.hidden = true;
-    serverButton.setAttribute("aria-expanded", "false");
-  }
-
-  serverButton.addEventListener("click", () => {
-    if (restarting) return;
-    if (!strip.hidden) {
-      closeStrip();
-      return;
-    }
-    strip.hidden = false;
-    serverButton.setAttribute("aria-expanded", "true");
-    clearTimeout(stripTimer);
-    stripTimer = setTimeout(closeStrip, 15000);
-    stripGo.focus();
-  });
-
-  stripCancel.addEventListener("click", () => {
-    closeStrip();
-    serverButton.focus();
-  });
-
-  stripGo.addEventListener("click", async () => {
-    closeStrip();
-    await requestRestart();
-  });
 
   cancel.addEventListener("click", () => {
     stopConfirming();

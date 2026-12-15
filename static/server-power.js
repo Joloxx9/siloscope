@@ -1,0 +1,136 @@
+"use strict";
+
+// Settings "Zasilanie Silo": restart or shut Silo down through Unraid, with
+// an on-screen countdown for anyone watching (server_power.go).
+(() => {
+  const root = document.getElementById("server-power");
+  if (!root) return;
+  const buttons = [...root.querySelectorAll("[data-power]")];
+  const confirmBox = document.getElementById("server-power-confirm");
+  const confirmText = document.getElementById("server-power-confirm-text");
+  const confirmGo = document.getElementById("server-power-confirm-go");
+  const confirmCancel = document.getElementById("server-power-confirm-cancel");
+  const statusBox = document.getElementById("server-power-status");
+  const title = document.getElementById("server-power-title");
+  const message = document.getElementById("server-power-message");
+  const cancel = document.getElementById("server-power-cancel");
+  const headers = { "Content-Type": "application/json", "X-Siloscope-Settings": "1" };
+  let chosen = "";
+  let state = {};
+  let timer;
+  let tick;
+  let error = "";
+
+  const names = { restart: "Restart serwera", shutdown: "Wyłączenie serwera" };
+  const seconds = value => `${value} s`;
+
+  function render() {
+    const busy = state.phase === "countdown" || state.phase === "running";
+    for (const button of buttons) button.disabled = busy || !state.unraid;
+    const shown = error || !state.unraid || state.phase;
+    statusBox.hidden = !shown;
+    statusBox.dataset.phase = error ? "failed" : state.phase || "";
+    cancel.hidden = state.phase !== "countdown";
+    if (error) {
+      title.textContent = "Błąd";
+      message.textContent = error;
+      return;
+    }
+    if (!state.unraid) {
+      title.textContent = "Niedostępne";
+      message.textContent = "Ustaw adres i klucz API Unraid w Połączeniach poniżej.";
+      return;
+    }
+    const name = names[state.action] || "";
+    switch (state.phase) {
+      case "countdown": {
+        const left = Math.max(0, Math.ceil(((state.deadline || Date.now()) - Date.now()) / 1000));
+        title.textContent = `${name} za ${seconds(left)}`;
+        message.textContent = state.viewers > 0
+          ? `Ogląda: ${state.viewers}. Wysłane powiadomienia: ${state.notified}.`
+          : "Nikt nie ogląda.";
+        break;
+      }
+      case "running":
+        title.textContent = state.action === "shutdown" ? "Wyłączanie…" : "Restartowanie…";
+        message.textContent = state.action === "shutdown" ? "Czekam, aż kontener się zatrzyma." : "Czekam, aż Silo znów odpowie.";
+        break;
+      case "done":
+        title.textContent = "Gotowe";
+        message.textContent = state.message || "";
+        break;
+      case "failed":
+        title.textContent = `${name}: błąd`;
+        message.textContent = state.message || "";
+        break;
+      case "cancelled":
+        title.textContent = `${name}: anulowano`;
+        message.textContent = state.notified > 0 ? "Oglądający dostali informację o anulowaniu." : "";
+        break;
+      default:
+        statusBox.hidden = true;
+    }
+  }
+
+  function apply(result) {
+    state = result || {};
+    // Count down locally between polls.
+    if (state.phase === "countdown") state.deadline = Date.now() + (state.seconds_left || 0) * 1000;
+    render();
+    clearInterval(tick);
+    if (state.phase === "countdown") tick = setInterval(render, 250);
+  }
+
+  async function refresh() {
+    clearTimeout(timer);
+    try {
+      const response = await fetch("/api/server/power", { cache: "no-store" });
+      if (response.ok) apply(await response.json());
+    } catch {
+      // Siloscope itself is fine; the next poll tries again.
+    }
+    const busy = state.phase === "countdown" || state.phase === "running";
+    if (!root.closest("[hidden]") && !document.hidden) timer = setTimeout(refresh, busy ? 2000 : 30000);
+  }
+
+  async function post(path, body) {
+    error = "";
+    try {
+      const response = await fetch(path, { method: "POST", headers, body: JSON.stringify(body || {}) });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) error = result.error || `HTTP ${response.status}`;
+      else apply(result);
+    } catch {
+      error = "Nie udało się połączyć z Siloscope";
+    }
+    render();
+    refresh();
+  }
+
+  function ask(action) {
+    chosen = action;
+    confirmText.textContent = action === "shutdown"
+      ? "Wyłączyć Silo? Kontener zostanie zatrzymany i włączysz go z powrotem w Unraid. Jeśli ktoś ogląda, dostanie minutę ostrzeżenia."
+      : "Zrestartować Silo? Jeśli ktoś ogląda, dostanie minutę ostrzeżenia, a odtwarzanie wróci po restarcie.";
+    confirmGo.textContent = action === "shutdown" ? "Wyłącz" : "Restartuj";
+    confirmGo.classList.toggle("server-power-off", action === "shutdown");
+    confirmBox.hidden = false;
+    confirmGo.focus();
+  }
+
+  for (const button of buttons) button.addEventListener("click", () => ask(button.dataset.power));
+  confirmCancel.addEventListener("click", () => { confirmBox.hidden = true; });
+  confirmGo.addEventListener("click", () => {
+    confirmBox.hidden = true;
+    void post("/api/server/power", { action: chosen });
+  });
+  cancel.addEventListener("click", () => void post("/api/server/power/cancel"));
+
+  window.ServerPower = { start: action => ask(action) };
+
+  const section = document.querySelector('.settings-section[data-view="settings"]');
+  const refreshIfShown = () => { if (section && !section.hidden) void refresh(); };
+  if (section) new MutationObserver(refreshIfShown).observe(section, { attributes: true, attributeFilter: ["hidden"] });
+  document.addEventListener("visibilitychange", refreshIfShown);
+  refreshIfShown();
+})();
