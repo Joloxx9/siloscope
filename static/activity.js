@@ -16,6 +16,18 @@ const PlaybackActivity = (() => {
     node.textContent = text;
     return node;
   }
+  // Why Silo closed the play. A normal stop by the viewer needs no note.
+  const endReasons = {
+    terminated: "Zatrzymane przez administratora",
+    expired: "Wygasło: aplikacja przestała się odzywać (np. telefon zasnął albo aplikację zamknięto bez zatrzymania)",
+    aborted: "Przerwane przez serwer (błąd odtwarzania)",
+    replaced: "Zastąpione nową sesją (aplikacja zmieniła sposób odtwarzania albo wersję pliku)",
+    lost: "Utracone: Siloscope stracił z nim kontakt",
+  };
+  function endReason(value) {
+    if (!value || value === "stopped") return "";
+    return `Zakończenie: ${endReasons[value] || value}`;
+  }
   function render() {
     const filtered = entries;
     if (!filtered.slice(0, limit).some(entry => entry.id === expandedID)) expandedID = null;
@@ -71,15 +83,16 @@ const PlaybackActivity = (() => {
       const watchedText = entry.played_seconds != null ? `obejrzano ${duration}` : `zaobserwowano ${duration}`;
       const progress = entry.percent_complete != null ? `${Math.round(entry.percent_complete)}%${entry.watched ? " ✓" : ""}` : "";
       const pausedText = entry.paused_seconds >= 60 ? `pauza ${span(entry.paused_seconds)}` : "";
-      const detail = [entry.user, entry.method, watchedText, pausedText, progress].filter(Boolean).join(" · ");
+      const detail = [entry.method, watchedText, pausedText, progress].filter(Boolean).join(" · ");
       const client = [entry.client, entry.platform, entry.quality, entry.location ? entry.location.toUpperCase() : "", entry.ip_address].filter(Boolean).join(" · ");
       const start = `Start ${clock(entry.started_at)}`;
       const end = entry.ended_at ? ` · koniec ${clock(entry.ended_at)}` : "";
-      const reason = entry.end_reason && entry.end_reason !== "stopped" ? ` (${entry.end_reason})` : "";
+      const reason = endReason(entry.end_reason);
       details.append(heading, element("div", "activity-detail", detail));
       if (client) details.append(element("div", "activity-detail", client));
-      if (entry.person && entry.person !== entry.user) details.append(element("div", "activity-detail", `Osoba: ${entry.person}`));
-      details.append(element("div", "activity-times", start + end + reason));
+      if (entry.profile) details.append(element("div", "activity-detail", `Profil: ${entry.profile}`));
+      details.append(element("div", "activity-times", start + end));
+      if (reason) details.append(element("div", "activity-detail", reason));
       if (entry.title_key && typeof MonitorStats !== "undefined") {
         const open = element("button", "stats-text-button activity-title-stats", "Statystyki tytułu");
         open.type = "button";
