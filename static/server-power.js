@@ -9,6 +9,7 @@
   const confirmBox = document.getElementById("server-power-confirm");
   const confirmText = document.getElementById("server-power-confirm-text");
   const confirmGo = document.getElementById("server-power-confirm-go");
+  const confirmWarning = document.getElementById("server-power-confirm-warning");
   const confirmCancel = document.getElementById("server-power-confirm-cancel");
   const statusBox = document.getElementById("server-power-status");
   const title = document.getElementById("server-power-title");
@@ -107,18 +108,45 @@
     refresh();
   }
 
-  function ask(action) {
+  async function ask(action) {
     chosen = action;
-    confirmText.textContent = action === "shutdown"
-      ? "Wyłączyć Silo? Kontener zostanie zatrzymany i włączysz go z powrotem w Unraid. Jeśli ktoś ogląda, dostanie minutę ostrzeżenia."
-      : "Zrestartować Silo? Jeśli ktoś ogląda, dostanie minutę ostrzeżenia, a odtwarzanie wróci po restarcie.";
+    const base = action === "shutdown"
+      ? "Wyłączyć Silo? Kontener zostanie zatrzymany i włączysz go z powrotem w Unraid."
+      : "Zrestartować Silo?";
+    confirmText.textContent = `${base} Sprawdzam, czy ktoś ogląda…`;
+    confirmWarning.hidden = true;
     confirmGo.textContent = action === "shutdown" ? "Wyłącz" : "Restartuj";
     confirmGo.classList.toggle("server-power-off", action === "shutdown");
+    confirmGo.disabled = true;
     confirmBox.hidden = false;
+    let active = [];
+    let problem = "";
+    try {
+      const response = await fetch("/api/server/power?check=1", { cache: "no-store" });
+      const result = await response.json();
+      active = result.active || [];
+      problem = result.check || "";
+    } catch {
+      problem = "Nie udało się sprawdzić, czy ktoś ogląda";
+    }
+    if (chosen !== action || confirmBox.hidden) return;
+    if (active.length) {
+      confirmText.textContent = `${base} Odliczanie potrwa minutę, a oglądający co 15 sekund zobaczą ostrzeżenie.`;
+      confirmWarning.replaceChildren(
+        Object.assign(document.createElement("strong"), { textContent: `Uwaga: ${active.length === 1 ? "aktywna sesja" : `aktywne sesje (${active.length})`}` }),
+        ...active.map(label => Object.assign(document.createElement("span"), { textContent: label })),
+      );
+      confirmWarning.hidden = false;
+    } else if (problem) {
+      confirmText.textContent = `${base} ${problem}.`;
+    } else {
+      confirmText.textContent = `${base} Nikt nie ogląda, więc nastąpi to po 5 sekundach.`;
+    }
+    confirmGo.disabled = false;
     confirmGo.focus();
   }
 
-  for (const button of buttons) button.addEventListener("click", () => ask(button.dataset.power));
+  for (const button of buttons) button.addEventListener("click", () => void ask(button.dataset.power));
   confirmCancel.addEventListener("click", () => { confirmBox.hidden = true; });
   confirmGo.addEventListener("click", () => {
     confirmBox.hidden = true;
@@ -126,7 +154,7 @@
   });
   cancel.addEventListener("click", () => void post("/api/server/power/cancel"));
 
-  window.ServerPower = { start: action => ask(action) };
+  window.ServerPower = { start: action => void ask(action) };
 
   const section = document.querySelector('.settings-section[data-view="settings"]');
   const refreshIfShown = () => { if (section && !section.hidden) void refresh(); };

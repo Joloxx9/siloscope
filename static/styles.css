@@ -2206,3 +2206,7 @@ body {
 .server-power-status[data-phase="failed"] { background: color-mix(in srgb, var(--danger) 12%, transparent); }
 .server-power-status span { flex: 1 1 200px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .server-power-status[hidden] { display: none; }
+.server-power-warning { display: grid; gap: 4px; padding: 10px 12px; border-radius: 8px; background: color-mix(in srgb, var(--danger) 12%, transparent); font-size: 13px; }
+.server-power-warning strong { color: var(--danger); }
+.server-power-warning span { overflow-wrap: anywhere; }
+.server-power-warning[hidden] { display: none; }

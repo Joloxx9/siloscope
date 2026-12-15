@@ -55,6 +55,9 @@ type serverPowerView struct {
 	Message     string `json:"message,omitempty"`
 	Unraid      bool   `json:"unraid"`
 	Container   string `json:"container"`
+	// Watching right now, filled when the confirmation asks (?check=1).
+	Active []string `json:"active,omitempty"`
+	Check  string   `json:"check,omitempty"`
 }
 
 func unraidConfigured() bool {
@@ -91,7 +94,17 @@ func (a *application) serverPowerView() serverPowerView {
 func (a *application) serverPowerJSON(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(a.serverPowerView())
+	view := a.serverPowerView()
+	if r.URL.Query().Get("check") == "1" {
+		sessions, err := a.allLiveSessions(r.Context())
+		if err != nil {
+			view.Check = "Nie udało się sprawdzić, czy ktoś ogląda"
+		}
+		for _, session := range sessions {
+			view.Active = append(view.Active, session.label())
+		}
+	}
+	_ = json.NewEncoder(w).Encode(view)
 }
 
 func (a *application) serverPowerStart(w http.ResponseWriter, r *http.Request) {
