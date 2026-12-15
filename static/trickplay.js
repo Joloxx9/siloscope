@@ -78,7 +78,7 @@
       retry.disabled = true;
       retry.textContent = "Wysyłanie…";
       try {
-        const response = await fetch(`/api/trickplay/items/${encodeURIComponent(item.id)}/regenerate`, { method: "POST" });
+        const response = await fetch(`/api/trickplay/items/${encodeURIComponent(item.id)}/regenerate`, { method: "POST", headers: { "Content-Type": "application/json", "X-Siloscope-Settings": "1" }, body: "{}" });
         const payload = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(payload.error || "Nie udało się ponowić");
         queued.add(item.id);
@@ -131,10 +131,12 @@
     scanButton.disabled = true;
     queued.clear();
     try {
-      const response = await fetch("/api/trickplay/scan", { method: "POST" });
+      const response = await fetch("/api/trickplay/scan", { method: "POST", headers: { "Content-Type": "application/json", "X-Siloscope-Settings": "1" }, body: "{}" });
       if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || "Nie udało się rozpocząć szukania");
+      status.dataset.sticky = "";
     } catch (error) {
       status.textContent = error.message;
+      status.dataset.sticky = "1";
     }
     void load();
   });

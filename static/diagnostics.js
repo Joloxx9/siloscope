@@ -106,7 +106,7 @@
       if (!window.confirm(`Usunąć raport #${report.short_id}?`)) return;
       remove.disabled = true;
       try {
-        const response = await fetch(`/api/diagnostics/${encodeURIComponent(report.id)}`, { method: "DELETE" });
+        const response = await fetch(`/api/diagnostics/${encodeURIComponent(report.id)}`, { method: "DELETE", headers: { "Content-Type": "application/json", "X-Siloscope-Settings": "1" }, body: "{}" });
         if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || "Nie udało się usunąć raportu");
         reports = reports.filter(entry => entry.id !== report.id);
         render();
