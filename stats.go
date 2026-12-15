@@ -26,6 +26,7 @@ type statsPlay struct {
 	source                     string
 	personID                   int64
 	personName                 string
+	profile                    string // the Silo profile that watched
 	mediaType                  string
 	title, seriesTitle, poster string
 	episodeTitle               string
@@ -112,7 +113,7 @@ func (app *application) loadStatsPlays(request *http.Request, r statsRange, sour
 		args = append(args, personID)
 	}
 	rows, err := app.store.db.QueryContext(request.Context(), `SELECT p.id, COALESCE(p.group_id, p.id), p.source,
-			COALESCE(a.person_id, 0), COALESCE(pe.display_name, ''), COALESCE(p.media_type, ''),
+			COALESCE(a.person_id, 0), COALESCE(pe.display_name, ''), COALESCE(p.profile_name, ''), COALESCE(p.media_type, ''),
 			COALESCE(p.title, ''), COALESCE(p.series_title, ''), COALESCE(p.poster_url, ''), COALESCE(p.episode_title, ''),
 			p.season_number, p.episode_number, p.started_at, COALESCE(p.ended_at, p.updated_at),
 			COALESCE(p.played_s, CASE WHEN p.origin = 'plex_history' THEN 0
@@ -134,7 +135,7 @@ func (app *application) loadStatsPlays(request *http.Request, r statsRange, sour
 	var plays []statsPlay
 	for rows.Next() {
 		var play statsPlay
-		if err := rows.Scan(&play.id, &play.group, &play.source, &play.personID, &play.personName, &play.mediaType,
+		if err := rows.Scan(&play.id, &play.group, &play.source, &play.personID, &play.personName, &play.profile, &play.mediaType,
 			&play.title, &play.seriesTitle, &play.poster, &play.episodeTitle, &play.season, &play.episode,
 			&play.started, &play.ended, &play.watchSeconds, &play.method, &play.platform, &play.client,
 			&play.device, &play.ip, &play.location, &play.status, &play.watched, &play.percent,
@@ -172,7 +173,16 @@ type rankedTitle struct {
 }
 
 type rankedPerson struct {
-	PersonID     int64   `json:"person_id"`
+	PersonID     int64           `json:"person_id"`
+	Name         string          `json:"name"`
+	Plays        int             `json:"plays"`
+	WatchSeconds float64         `json:"watch_seconds"`
+	Profiles     []rankedProfile `json:"profiles,omitempty"`
+	profiles     map[string]*rankedProfile
+}
+
+// rankedProfile is one Silo profile's share of a person's plays.
+type rankedProfile struct {
 	Name         string  `json:"name"`
 	Plays        int     `json:"plays"`
 	WatchSeconds float64 `json:"watch_seconds"`
@@ -370,6 +380,19 @@ func (app *application) buildStats(request *http.Request, personID int64) (stats
 				person.Plays++
 			}
 			person.WatchSeconds += play.watchSeconds
+			if person.profiles == nil {
+				person.profiles = map[string]*rankedProfile{}
+			}
+			name := firstNonEmpty(play.profile, play.personName)
+			profile := person.profiles[name]
+			if profile == nil {
+				profile = &rankedProfile{Name: name}
+				person.profiles[name] = profile
+			}
+			if newGroup {
+				profile.Plays++
+			}
+			profile.WatchSeconds += play.watchSeconds
 		}
 
 		if platform := firstNonEmpty(play.platform, play.client); platform != "" {
@@ -433,6 +456,15 @@ func (app *application) buildStats(request *http.Request, personID int64) (stats
 	payload.TopShows = rankTitles(shows, false, 5)
 	payload.PopShows = rankTitles(shows, true, 5)
 	for _, person := range persons {
+		for _, profile := range person.profiles {
+			person.Profiles = append(person.Profiles, *profile)
+		}
+		sort.Slice(person.Profiles, func(i, j int) bool {
+			if person.Profiles[i].Plays != person.Profiles[j].Plays {
+				return person.Profiles[i].Plays > person.Profiles[j].Plays
+			}
+			return person.Profiles[i].Name < person.Profiles[j].Name
+		})
 		payload.TopUsers = append(payload.TopUsers, *person)
 	}
 	sort.Slice(payload.TopUsers, func(i, j int) bool { return payload.TopUsers[i].Plays > payload.TopUsers[j].Plays })

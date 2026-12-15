@@ -95,6 +95,19 @@ const MonitorStats = (() => {
     return table;
   }
 
+  // One chart reading stays pinned after a tap until the next tap outside it.
+  let pinned = null;
+  function pinTooltip(wrap, clear) {
+    if (pinned && pinned.wrap !== wrap) pinned.clear();
+    pinned = { wrap, clear };
+  }
+  document.addEventListener("pointerdown", event => {
+    if (pinned && !pinned.wrap.contains(event.target)) {
+      pinned.clear();
+      pinned = null;
+    }
+  }, true);
+
   function tooltipLayer(wrap) {
     const tip = make("div", "stats-tooltip");
     tip.hidden = true;
@@ -178,11 +191,14 @@ const MonitorStats = (() => {
     };
     chart.addEventListener("pointermove", pick);
     chart.addEventListener("pointerdown", pick);
-    chart.addEventListener("pointerleave", () => {
+    const clear = () => {
       cross.setAttribute("visibility", "hidden");
       for (const dot of dots) dot.setAttribute("visibility", "hidden");
       tip.hide();
-    });
+    };
+    // A finger lifted off the chart leaves the reading; tapping elsewhere clears it.
+    chart.addEventListener("pointerleave", event => { if (event.pointerType === "mouse") clear(); });
+    chart.addEventListener("pointerdown", () => pinTooltip(wrap, clear));
     chart.setAttribute("aria-label", series.map(item => item.label).join(" i ") + " w czasie");
     wrap.append(dataTable(chart.getAttribute("aria-label"), ["Okres", ...series.map(item => item.label)],
       points.map(point => [bucketLabel(point.t, bucket, true), ...series.map(item => format(item.value(point)))])));
@@ -224,7 +240,8 @@ const MonitorStats = (() => {
       };
       hit.addEventListener("pointerenter", show);
       hit.addEventListener("pointerdown", show);
-      hit.addEventListener("pointerleave", () => tip.hide());
+      hit.addEventListener("pointerleave", event => { if (event.pointerType === "mouse") tip.hide(); });
+      hit.addEventListener("pointerdown", () => pinTooltip(wrap, () => tip.hide()));
       chart.append(hit);
     });
     wrap.append(chart);
@@ -271,7 +288,8 @@ const MonitorStats = (() => {
         };
         rect.addEventListener("pointerenter", show);
         rect.addEventListener("pointerdown", show);
-        rect.addEventListener("pointerleave", () => tip.hide());
+        rect.addEventListener("pointerleave", event => { if (event.pointerType === "mouse") tip.hide(); });
+        rect.addEventListener("pointerdown", () => pinTooltip(wrap, () => tip.hide()));
         chart.append(rect);
       });
     });
@@ -447,7 +465,10 @@ const MonitorStats = (() => {
     return box;
   }
 
-  function topList(title, items, valueKey, valueLabel, onSelect, showPoster = true) {
+  // Top users whose profile breakdown is open; kept across re-renders.
+  const expandedPeople = new Set();
+
+  function topList(title, items, valueKey, valueLabel, onSelect, showPoster = true, breakdown = null) {
     const node = card(title, "stats-top");
     if (!items?.length) {
       node.append(make("p", "stats-empty", "Jeszcze nic"));
@@ -467,6 +488,33 @@ const MonitorStats = (() => {
       }
       row.append(make("span", "stats-top-rank", String(index + 1)), name, make("span", "stats-top-value", String(item[valueKey])));
       list.append(row);
+      const parts = breakdown?.(item) || [];
+      if (!parts.length) return;
+      row.classList.add("expandable");
+      const key = String(item.person_id ?? item.key ?? item.name);
+      const toggle = make("button", "stats-expand", "");
+      toggle.type = "button";
+      toggle.append(make("span", "ui-icon icon-chevron", ""));
+      const sub = make("li", "stats-top-profiles");
+      for (const part of parts) {
+        const line = make("div", "stats-top-profile");
+        line.append(make("span", "stats-top-profile-name", part.name), make("span", "stats-top-profile-value", String(part[valueKey])));
+        sub.append(line);
+      }
+      const apply = () => {
+        const open = expandedPeople.has(key);
+        sub.hidden = !open;
+        toggle.setAttribute("aria-expanded", String(open));
+        toggle.setAttribute("aria-label", `${open ? "Zwiń" : "Rozwiń"} profile: ${item.title || item.name}`);
+      };
+      toggle.addEventListener("click", () => {
+        if (expandedPeople.has(key)) expandedPeople.delete(key);
+        else expandedPeople.add(key);
+        apply();
+      });
+      apply();
+      row.append(toggle);
+      list.append(sub);
     });
     body.append(list);
     node.append(body);
@@ -705,7 +753,8 @@ const MonitorStats = (() => {
       topList("Najpopularniejsze filmy", data.popular_movies, "users", "Użytkownicy", openTitleItem),
       topList("Najczęściej oglądane seriale", data.top_shows, "plays", "Odtworzenia", openTitleItem),
       topList("Najpopularniejsze seriale", data.popular_shows, "users", "Użytkownicy", openTitleItem),
-      topList("Najbardziej aktywni użytkownicy", (data.top_users || []).map(user => ({ ...user, title: user.name })), "plays", "Odtworzenia", user => openPerson(user.person_id), false),
+      topList("Najbardziej aktywni użytkownicy", (data.top_users || []).map(user => ({ ...user, title: user.name })), "plays", "Odtworzenia", user => openPerson(user.person_id), false,
+        user => (user.profiles || []).length > 1 || ((user.profiles || [])[0] && user.profiles[0].name !== user.name) ? user.profiles : []),
       recentList("Ostatnio oglądane", data.recent, true),
     );
     return content;

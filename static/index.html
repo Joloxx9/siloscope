@@ -11,25 +11,26 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=pl-20261215-r1">
     <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png?v=pl-20261215-r1">
     <link rel="manifest" href="/site.webmanifest?v=pl-20261215-r1">
-    <link rel="stylesheet" href="/styles.css?v=pl-20261215-r9">
+    <link rel="stylesheet" href="/styles.css?v=pl-20261215-r10">
     <script src="/i18n.js?v=pl-20261215-r1" defer></script>
     <script src="/preferences.js?v=pl-20261215-r1" defer></script>
     <script src="/time-ago.js?v=pl-20261215-r1" defer></script>
     <script src="/activity.js?v=pl-20261215-r4" defer></script>
     <script src="/playback-time.js?v=pl-20261215-r1" defer></script>
-    <script src="/app.js?v=pl-20261215-r7" defer></script>
+    <script src="/app.js?v=pl-20261215-r10" defer></script>
     <script src="/infinidysk.js?v=pl-20261215-r1" defer></script>
     <script src="/transcoder.js?v=pl-20261215-r1" defer></script>
     <script src="/restart.js?v=pl-20261215-r1" defer></script>
     <script src="/notifications.js?v=pl-20261215-r1" defer></script>
     <script src="/connections.js?v=pl-20261215-r1" defer></script>
     <script src="/settings.js?v=pl-20261215-r1" defer></script>
-    <script src="/stats.js?v=pl-20261215-r9" defer></script>
+    <script src="/stats.js?v=pl-20261215-r10" defer></script>
     <script src="/theme-effects.js?v=pl-20261215-r1" defer></script>
     <script src="/account.js?v=pl-20261215-r1" defer></script>
     <script src="/library.js?v=pl-20261215-r1" defer></script>
     <script src="/jobs.js?v=pl-20261215-r1" defer></script>
     <script src="/subtitles.js?v=pl-20261215-r1" defer></script>
+    <script src="/diagnostics.js?v=pl-20261215-r10" defer></script>
     <script src="/server-info.js?v=pl-20261215-r8" defer></script>
     <script src="/broadcast.js?v=pl-20261215-r1" defer></script>
   </head>
@@ -179,6 +180,38 @@
             <strong>Ładowanie aktywnych zadań</strong>
           </div>
         </div>
+      </section>
+
+      <section class="jobs-section diagnostics-section" data-view="tasks" aria-labelledby="diagnostics-heading" hidden>
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">Wysłane z aplikacji Silo</p>
+            <h2 id="diagnostics-heading">Raporty błędów</h2>
+          </div>
+          <span id="diagnostics-summary" class="metric-detail" role="status"></span>
+        </div>
+        <form id="diagnostics-filters" class="subtitle-filters" role="search">
+          <label><span class="visually-hidden">Platforma</span><select id="diagnostics-platform">
+            <option value="">Wszystkie platformy</option>
+            <option value="ios">iPhone / iPad</option>
+            <option value="tvos">Apple TV</option>
+            <option value="android">Android</option>
+            <option value="android-tv">Android TV</option>
+            <option value="roku">Roku</option>
+          </select></label>
+          <label><span class="visually-hidden">Rodzaj</span><select id="diagnostics-type">
+            <option value="">Wszystkie rodzaje</option>
+            <option value="crash">Awaria</option>
+            <option value="native_crash">Awaria natywna</option>
+            <option value="anr">Brak odpowiedzi</option>
+            <option value="hang">Zawieszenie</option>
+            <option value="abnormal_exit">Nieoczekiwane zamknięcie</option>
+            <option value="manual">Zgłoszenie ręczne</option>
+          </select></label>
+        </form>
+        <p id="diagnostics-status" class="inline-message" role="status"></p>
+        <ol id="diagnostics-list" class="job-list"></ol>
+        <button id="diagnostics-more" class="settings-command" type="button" hidden>Pokaż więcej</button>
       </section>
 
       <section class="subtitles-section" data-view="subtitles" aria-labelledby="subtitles-heading" hidden>

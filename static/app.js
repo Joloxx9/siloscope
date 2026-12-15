@@ -449,6 +449,12 @@ function updateScrub(svg, clientX) {
   svg.classList.add("is-scrubbing");
 }
 
+document.addEventListener("pointerdown", (event) => {
+  for (const [svg, view] of chartViews) {
+    if (view.scrubbing && !svg.contains(event.target)) stopScrub(svg);
+  }
+}, true);
+
 function stopScrub(svg) {
   const view = chartViews.get(svg);
   if (!view) return;
@@ -499,8 +505,8 @@ function setupNetworkChartScrubbing() {
   svg.addEventListener("pointerleave", (event) => {
     if (event.pointerType === "mouse") stopScrub(svg);
   });
-  svg.addEventListener("pointerup", () => stopScrub(svg));
-  svg.addEventListener("pointercancel", () => stopScrub(svg));
+  // A mouse reading ends with the click; a finger's reading stays until the next tap elsewhere.
+  svg.addEventListener("pointerup", (event) => { if (event.pointerType === "mouse") stopScrub(svg); });
 }
 
 function setLiveNetworkReadout(download, upload, detail) {
@@ -547,8 +553,8 @@ function setupChartScrubbing(svg, valueElement, detailElement) {
   svg.addEventListener("pointerleave", (event) => {
     if (event.pointerType === "mouse") stopScrub(svg);
   });
-  svg.addEventListener("pointerup", () => stopScrub(svg));
-  svg.addEventListener("pointercancel", () => stopScrub(svg));
+  // A mouse reading ends with the click; a finger's reading stays until the next tap elsewhere.
+  svg.addEventListener("pointerup", (event) => { if (event.pointerType === "mouse") stopScrub(svg); });
 }
 
 function setLiveReadout(svg, value, detail) {

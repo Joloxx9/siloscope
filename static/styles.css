@@ -2100,3 +2100,66 @@ button.stats-added-body:focus-visible { outline: 2px solid var(--primary); outli
 .server-info-list dt { color: var(--muted); }
 .server-info-list dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .server-info .metric-detail:empty { display: none; }
+
+/* Top users: a chevron opens the per-profile breakdown. */
+.icon-chevron { --icon-source: url("/icons/chevron-down.svg"); }
+.stats-top-list:has(.expandable) .stats-top-row { grid-template-columns: 16px minmax(0, 1fr) auto 28px; align-items: center; }
+.stats-expand { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer; }
+.stats-expand .ui-icon { width: 18px; height: 18px; transition: transform 0.2s ease; }
+.stats-expand[aria-expanded="true"] .ui-icon { transform: rotate(180deg); }
+.stats-expand:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.stats-top-profiles { display: grid; gap: 4px; margin: 2px 0 6px 24px; padding: 6px 0 6px 12px; border-left: 2px solid var(--hairline-strong, var(--border)); list-style: none; }
+.stats-top-profiles[hidden] { display: none; }
+.stats-top-profile { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding-right: 36px; color: var(--muted); font-size: 13px; }
+.stats-top-profile-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stats-top-profile-value { font-variant-numeric: tabular-nums; }
+
+/* Error reports (Zadania › Raporty błędów). */
+.diagnostics-section { margin-top: 32px; }
+.diagnostics-summary-text { overflow-wrap: anywhere; }
+.diagnostics-detail[hidden] { display: none; }
+.diagnostics-manifest { max-height: 360px; margin: 8px 0 0; padding: 12px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font-size: 11px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Apple-style tab bar: a floating, rounded glass bar with a pill behind the active tab. */
+body {
+  --tab-bottom-padding: max(10px, env(safe-area-inset-bottom));
+  --tab-bar-height: calc(74px + var(--tab-bottom-padding));
+}
+.bottom-tabs {
+  padding: 0 max(12px, env(safe-area-inset-right)) var(--tab-bottom-padding) max(12px, env(safe-area-inset-left));
+  border-top: 0;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  pointer-events: none;
+}
+.tab-list {
+  width: min(100%, 620px);
+  min-height: 62px;
+  padding: 5px;
+  gap: 0;
+  border: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--chrome) 72%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.35), inset 0 1px 0 color-mix(in srgb, var(--text) 10%, transparent);
+  pointer-events: auto;
+}
+.tab-button {
+  gap: 2px;
+  padding: 4px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+.tab-button.active {
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+}
+.tab-button .tab-icon { width: 23px; height: 23px; }
+.tab-button .tab-icon-wrap { width: 23px; height: 23px; }
+@media (max-width: 400px) {
+  .bottom-tabs { padding-inline: max(8px, env(safe-area-inset-left)); }
+  .tab-button { padding-inline: 2px; font-size: 9px; }
+}
