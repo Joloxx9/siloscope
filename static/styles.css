@@ -2173,8 +2173,12 @@ body {
 
 /* Zadania › Trickplay. */
 .trickplay-section { margin-top: 32px; }
-.trickplay-library { align-items: baseline; }
-.trickplay-library > span { text-align: right; }
+.trickplay-library .subtitle-stat { align-items: baseline; }
+.trickplay-library .subtitle-stat > span { text-align: right; }
 .trickplay-scan-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 14px 0 4px; }
 .trickplay-file { display: grid; gap: 3px; margin-top: 10px; padding-left: 10px; border-left: 2px solid var(--border); font-size: 13px; min-width: 0; }
 .trickplay-error { display: block; padding: 6px 8px; border-radius: 6px; background: var(--surface); color: #ff8a80; font-size: 11px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.trickplay-library { display: grid; gap: 4px; }
+.trickplay-progress { margin: 2px 0 0; }
+.trickplay-progress-label { font-size: 12px; }
+.trickplay-note { padding: 12px 0; font-size: 12px; }

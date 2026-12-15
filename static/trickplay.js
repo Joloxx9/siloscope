@@ -33,24 +33,40 @@
     return `${bytes.toLocaleString("pl-PL", { maximumFractionDigits: index >= 3 ? 1 : 0 })} ${units[index]}`;
   }
 
+  let busy = false;
+
   function renderLibraries(items) {
     let unusable = 0;
     let pending = 0;
+    let running = 0;
     libraries.replaceChildren(...items.map(library => {
       unusable += library.unusable;
-      pending += library.pending + library.running;
-      const row = node("div", "subtitle-stat trickplay-library");
+      pending += library.pending;
+      running += library.running;
+      const block = node("div", "trickplay-library");
+      const row = node("div", "subtitle-stat");
       const parts = [`${number(library.ready)} gotowych`];
       if (library.running) parts.push(`${number(library.running)} w trakcie`);
       if (library.pending) parts.push(`${number(library.pending)} w kolejce`);
       if (library.unusable) parts.push(`${number(library.unusable)} z błędem`);
       if (library.awaiting_sidecar) parts.push(`${number(library.awaiting_sidecar)} czeka na plik obok wideo`);
       parts.push(size(library.sheet_bytes));
-      const detail = node("span", library.unusable ? "subtitle-error" : "metric-detail", parts.join(" · "));
-      row.append(node("strong", "", library.name), detail);
-      return row;
+      row.append(node("strong", "", library.name), node("span", library.unusable ? "subtitle-error" : "metric-detail", parts.join(" · ")));
+      block.append(row);
+      // Progress while Silo works through the queue.
+      const total = library.ready + library.pending + library.running;
+      if ((library.pending || library.running) && total) {
+        const percent = Math.floor((library.ready / total) * 100);
+        const track = node("div", "progress-track trickplay-progress");
+        const fill = node("div", "progress-fill");
+        fill.style.width = `${percent}%`;
+        track.append(fill);
+        block.append(track, node("span", "metric-detail trickplay-progress-label", `${percent}% · zostało ${number(library.pending + library.running)}`));
+      }
+      return block;
     }));
-    summary.textContent = unusable ? `${number(unusable)} z błędem` : pending ? `${number(pending)} w kolejce` : "Wszystko gotowe";
+    busy = pending + running > 0;
+    summary.textContent = busy ? `Generowanie: ${number(running)} w trakcie, ${number(pending)} w kolejce` : unusable ? `${number(unusable)} z błędem` : "Wszystko gotowe";
   }
 
   function problemRow(item) {
@@ -115,6 +131,9 @@
     const items = scan.items || [];
     problems.replaceChildren(...items.map(problemRow));
     if (!scan.running && scan.finished_at && !scan.error && !items.length) problems.replaceChildren(node("li", "metric-detail", "Nie znaleziono plików z błędami"));
+    if (!scan.running && scan.finished_at && !scan.error) {
+      problems.append(node("li", "metric-detail trickplay-note", "Licznik „z błędem” w Silo obejmuje też pliki, których nie ma już na dysku (np. po podmianie na lepszą wersję). Nie należą do żadnej pozycji, więc skan ich nie pokazuje i nie trzeba ich naprawiać."));
+    }
   }
 
   async function load() {
@@ -129,7 +148,7 @@
       renderLibraries(payload.libraries?.items || []);
       renderScan(payload.scan || {});
       window.clearTimeout(timer);
-      if (!section.hidden) timer = window.setTimeout(load, payload.scan?.running ? 2_000 : 30_000);
+      if (!section.hidden) timer = window.setTimeout(load, payload.scan?.running ? 2_000 : busy ? 5_000 : 30_000);
     } catch (error) {
       status.textContent = error.message;
     } finally {
