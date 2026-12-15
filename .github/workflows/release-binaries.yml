@@ -68,9 +68,31 @@ jobs:
       - name: Checksums
         run: (cd dist && sha256sum siloscope-linux-* siloscope-silo-plugin-linux-* > SHA256SUMS)
 
+      # Silo installs the plugin from this index: add
+      # https://raw.githubusercontent.com/<owner>/<repo>/plugin-index/index.json
+      # under Admin → Plugins → Catalog → Add repository.
+      - name: Plugin repository index
+        run: python3 scripts/plugin_index.py "$GITHUB_REPOSITORY" "$TAG" silo-plugin/manifest.json dist dist/index.json
+
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "$TAG" --generate-notes
           gh release upload "$TAG" dist/* --clobber
+
+      # The index lives on its own branch, so publishing it never triggers a
+      # release of main.
+      - name: Publish the plugin index
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          work=$(mktemp -d)
+          cp dist/index.json "$work/index.json"
+          cd "$work"
+          git init -q -b plugin-index
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.json
+          git commit -q -m "Plugin index for $TAG"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:plugin-index

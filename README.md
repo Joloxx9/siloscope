@@ -232,8 +232,13 @@ If an authenticating reverse proxy already guards Siloscope, set `AUTH_MODE=none
 
 A small Silo plugin adds **Siloscope** under **Plugin Apps** in Silo's admin sidebar, and can sign you in to Siloscope with one click. It doesn't change Silo itself.
 
-1. From the [latest release](https://github.com/Joloxx9/siloscope/releases/latest), download `siloscope-silo-plugin-linux-amd64` (or `-arm64`) to match the machine Silo runs on.
-2. In Silo, go to **Admin → Integrations → Plugins**, upload the file, and open **Siloscope**.
+1. In Silo, open **Admin → Plugins → Catalog**, click **Add repository**, name it **Siloscope** and use this URL:
+
+   ```
+   https://raw.githubusercontent.com/Joloxx9/siloscope/plugin-index/index.json
+   ```
+
+2. Find **Siloscope** in **Catalog**, click **Install**, enable it and open its settings.
 3. Enter the address you use to open Siloscope in a browser, for example `https://silo.example.ts.net:8443`.
 4. For one-click sign-in, open **Settings → Open from Silo** in Siloscope, press **Copy**, paste the secret into **Launch secret** in Silo, and press **Save**.
 
@@ -241,9 +246,9 @@ A small Silo plugin adds **Siloscope** under **Plugin Apps** in Silo's admin sid
 
 **How the one-click sign-in works.** Silo tells the plugin who opened the link. Silo strips any such header a browser sends, and sets the administrator role only for an acting admin. The plugin signs a one-minute, single-use token with the shared secret, and your browser posts it to Siloscope. Siloscope checks the signature, the expiry and that the token hasn't been used, then asks Silo with its API key that the account is still an enabled administrator before opening a session. No password is involved. The secret is kept in Siloscope's database, or set it with `SILO_LAUNCH_SECRET`. **Make a new secret** stops the old one working at once. If the secrets don't match, Siloscope shows its sign-in page and says so.
 
-The plugin's version in Silo matches the Siloscope release it came from. Upload a new one only when the release notes say the plugin changed.
+The plugin's version in Silo matches the Siloscope release it came from, and Silo offers each new release as an update in **Catalog**. Without the catalog, you can instead upload `siloscope-silo-plugin-linux-amd64` (or `-arm64`) from the [latest release](https://github.com/Joloxx9/siloscope/releases/latest) under **Plugins**.
 
-Only Silo administrators see the link. It opens in the same tab, so Back returns to Silo. Silo marks the plugin **Unverified** because it comes from an upload rather than a plugin catalog. **Check Connection** says it isn't supported: Silo only runs connection checks for metadata and marker plugins (see [docs/upstream/silo-notes.md](docs/upstream/silo-notes.md)). The plugin's source is in [`silo-plugin/`](silo-plugin/).
+Only Silo administrators see the link. It opens in the same tab, so Back returns to Silo. Silo marks the plugin **Unverified** because it isn't signed by Silo's official catalog. **Check Connection** says it isn't supported: Silo only runs connection checks for metadata and marker plugins (see [docs/upstream/silo-notes.md](docs/upstream/silo-notes.md)). The plugin's source is in [`silo-plugin/`](silo-plugin/).
 
 ## Silo API keys
 
