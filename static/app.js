@@ -972,6 +972,69 @@ terminateSelected.addEventListener("click", async () => {
   updatePlaybackSelection();
 });
 
+// Per-card controls: pause or resume, a message to this viewer, and ending the stream.
+const sessionNotes = new Map();
+
+function sessionActions(session) {
+  const id = session.session_id;
+  const bar = elementWithClass("div", "session-actions");
+  const note = elementWithClass("p", "session-action-note");
+  note.setAttribute("role", "status");
+  const saved = sessionNotes.get(id);
+  if (saved && saved.until > Date.now()) note.textContent = saved.text;
+  const say = (text) => {
+    note.textContent = text;
+    sessionNotes.set(id, { text, until: Date.now() + 20_000 });
+  };
+  const button = (label, className, onClick) => {
+    const element = elementWithClass("button", `session-action ${className}`, label);
+    element.type = "button";
+    element.addEventListener("click", async (event) => {
+      event.stopPropagation();
+      element.disabled = true;
+      try { await onClick(); } finally { element.disabled = false; }
+    });
+    return element;
+  };
+  const post = async (path, body) => {
+    const response = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Siloscope-Settings": "1" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(20000),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || "Silo nie przyjęło polecenia");
+    return result;
+  };
+  const paused = Boolean(session.is_paused);
+  bar.append(
+    button(paused ? "▶ Wznów" : "Ⅱ Pauza", "", async () => {
+      say(paused ? "Wznawianie…" : "Pauzowanie…");
+      try {
+        await post("/api/playback/command", { id, action: paused ? "resume" : "pause" });
+        say(paused ? "Wysłano wznowienie." : "Wysłano pauzę.");
+        window.setTimeout(() => void refreshSessions(), 1500);
+      } catch (error) { say(error.message); }
+    }),
+    button("Wiadomość", "", async () => {
+      if (typeof Broadcast !== "undefined" && Broadcast.openFor) Broadcast.openFor(id);
+    }),
+    button("Zakończ", "session-action-danger", async () => {
+      if (!window.confirm(`Zakończyć odtwarzanie „${sessionTitle(session)}” u ${session.username || "użytkownika"}?`)) return;
+      say("Kończenie…");
+      try {
+        await post("/api/playback/terminate", { source: "silo", id });
+        say("Zlecono zakończenie.");
+        window.setTimeout(() => void refreshSessions(), 1500);
+      } catch (error) { say(error.message); }
+    }),
+  );
+  const wrap = elementWithClass("div", "session-controls");
+  wrap.append(bar, note);
+  return wrap;
+}
+
 function selectablePlaybackCard(card, session) {
   const target = playbackTarget(session);
   const shell = elementWithClass("div", "session-selectable");
@@ -1076,6 +1139,7 @@ function createSessionCard(session) {
     tickProgress(time, copy.querySelector(".progress-fill"));
   }
   copy.append(progress);
+  if (session.session_id && (session.source || "silo") === "silo") copy.append(sessionActions(session));
 
   const account = session.username || `Użytkownik ${session.user_id || ""}`.trim();
   // Account first, then the profile watching, as in the history: "Kamil (Marta)".

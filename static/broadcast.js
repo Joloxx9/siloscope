@@ -44,6 +44,9 @@ const Broadcast = (() => {
     return [session.username + (session.profile_name && session.profile_name !== session.username ? ` (${session.profile_name})` : ""), what, session.client_name].filter(Boolean).join(" · ");
   }
 
+  // Set when the dialog is opened from one session card: only that session is ticked.
+  let only = "";
+
   function renderRecipients() {
     const screen = kind() === "screen";
     titleLabel.firstChild.textContent = screen ? "Tytuł (opcjonalnie)" : "Temat";
@@ -62,7 +65,7 @@ const Broadcast = (() => {
       const input = node("input");
       input.type = "checkbox";
       input.value = item.id;
-      input.checked = true;
+      input.checked = screen && only ? item.id === only : true;
       label.append(input, node("span", "", item.label));
       return label;
     }));
@@ -182,11 +185,17 @@ const Broadcast = (() => {
     for (const box of boxes) box.checked = check;
     updateSend();
   });
-  openButton.addEventListener("click", () => {
+  function open(sessionId = "") {
+    only = sessionId;
+    if (sessionId) {
+      const screenKind = Array.from(kindInputs).find(input => input.value === "screen");
+      if (screenKind) screenKind.checked = true;
+    }
     if (!sending) { results.replaceChildren(); status.textContent = ""; }
     dialog.showModal();
     void load();
-  });
+  }
+  openButton.addEventListener("click", () => open());
   close.addEventListener("click", () => dialog.close());
-  return { load };
+  return { load, openFor: open };
 })();

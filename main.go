@@ -418,6 +418,7 @@ func (a *application) routes() http.Handler {
 	mux.HandleFunc("GET /api/restart-status", a.restartStatus)
 	mux.HandleFunc("POST /api/restart", a.restartServer)
 	mux.HandleFunc("POST /api/playback/terminate", a.terminatePlayback)
+	mux.HandleFunc("POST /api/playback/command", a.playbackCommand)
 
 	content, err := fs.Sub(staticFiles, "static")
 	if err != nil {

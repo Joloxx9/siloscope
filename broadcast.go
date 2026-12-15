@@ -41,6 +41,13 @@ func (b *broadcaster) nextSequence() int64 {
 	return b.sequence
 }
 
+// raiseSequence moves the next sequence above one Silo reports as already used.
+func (b *broadcaster) raiseSequence(latest int64) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.sequence = max(b.sequence, latest)
+}
+
 func newUUID() string {
 	var value [16]byte
 	_, _ = rand.Read(value[:])
