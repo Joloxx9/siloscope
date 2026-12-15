@@ -11,6 +11,10 @@ const Jobs = (() => {
   const summary = document.getElementById("jobs-summary");
   const freshness = document.getElementById("jobs-freshness");
   const badge = document.getElementById("tasks-badge");
+  // The Nodes tab shows the download preparations each node runs, so it
+  // needs the same fast refresh as this view.
+  const nodesSection = document.querySelector('[data-view="infrastructure"]');
+  const watched = () => !section.hidden || (nodesSection && !nodesSection.hidden);
   let timer = null, inFlight = false, lastLoadedAt = null;
 
   function node(tag, className, text) {
@@ -28,13 +32,6 @@ const Jobs = (() => {
     const minutes = Math.floor(seconds / 60);
     if (minutes < 60) return `${minutes}m ${seconds % 60}s`;
     return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
-  }
-
-  function duration(seconds) {
-    if (!Number.isFinite(seconds) || seconds < 0) return "--";
-    const total = Math.round(seconds);
-    const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), s = total % 60;
-    return h ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
   }
 
   function episodeLabel(season, episode) {
@@ -103,26 +100,16 @@ const Jobs = (() => {
   }
 
   function preparationRow(job) {
-    const progress = job.progress;
-    const percent = progress && progress.duration_seconds > 0 ? (progress.encoded_seconds / progress.duration_seconds) * 100 : null;
-    const episode = [episodeLabel(job.season_number, job.episode_number), job.episode_name].filter(Boolean).join(" ");
-    const kinds = { running: "running", queued: "queued", retrying: "warning", paused: "queued" };
-    const label = job.state === "running" && percent !== null ? `${Math.floor(percent)}%`
-      : job.state === "queued" && Number.isFinite(job.queue_position) ? `W kolejce #${job.queue_position}` : ({ running: "W toku", queued: "W kolejce", retrying: "Ponawianie", paused: "Wstrzymane" })[job.state] || capitalize(job.state);
-    return row({
-      title: job.series_name || job.media_title,
-      subtitle: job.series_name ? episode || job.media_title : "",
-      details: [
-        `Pobieranie ${job.format}`,
-        job.worker?.name,
-        progress && `${duration(progress.encoded_seconds)} / ${duration(progress.duration_seconds)}`,
-        progress?.speed > 0 && `${progress.speed.toFixed(1)}×`,
-        job.requesters?.[0]?.username && `dla ${job.requesters[0].username}`,
-        job.state === "retrying" && job.error,
-      ],
-      state: { kind: kinds[job.state] || "queued", label },
-      percent: job.state === "running" ? percent : null,
+    const item = row({
+      title: Preparations.title(job),
+      subtitle: Preparations.subtitle(job),
+      details: [],
+      state: Preparations.stateBadge(job),
+      percent: undefined,
     });
+    if (job.state === "running") item.append(Preparations.progressBar(job));
+    item.append(Preparations.detailList(job));
+    return item;
   }
 
   // Mirrors the Nodes tab's health rule: a check older than 45 s is unknown.
@@ -167,6 +154,7 @@ const Jobs = (() => {
     const tasks = data.tasks?.items || [];
     const subtitles = data.subtitle_ai?.items || [];
     const preparations = data.preparations?.items || [];
+    Preparations.set(preparations);
     const total = tasks.length + subtitles.length + preparations.length;
 
     badge.textContent = total > 99 ? "99+" : String(total);
@@ -237,12 +225,12 @@ const Jobs = (() => {
     window.clearInterval(timer);
     timer = null;
     if (document.visibilityState !== "visible") return;
-    timer = window.setInterval(() => void refresh(), section.hidden ? BACKGROUND_POLL_MS : ACTIVE_POLL_MS);
+    timer = window.setInterval(() => void refresh(), watched() ? ACTIVE_POLL_MS : BACKGROUND_POLL_MS);
   }
 
   function onChange() {
     schedule();
-    if (document.visibilityState === "visible" && !section.hidden) void refresh();
+    if (document.visibilityState === "visible" && watched()) void refresh();
   }
 
   window.addEventListener("monitor-view-change", onChange);

@@ -2210,3 +2210,16 @@ body {
 .server-power-warning strong { color: var(--danger); }
 .server-power-warning span { overflow-wrap: anywhere; }
 .server-power-warning[hidden] { display: none; }
+
+/* Download preparations: on a node card and in the Tasks view. */
+.node-preps { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--hairline); min-width: 0; }
+.node-preps-heading { margin: 0; color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.prep-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.prep-item { display: grid; gap: 8px; min-width: 0; padding: 10px; border: 1px solid var(--hairline); border-radius: 8px; background: var(--wash); }
+.prep-item .job-title { font-size: 13px; }
+.prep-item .job-subtitle { font-size: 11px; }
+.prep-item .job-progress { margin-top: 0; }
+.prep-details { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 10px; margin: 0; font-size: 11px; font-variant-numeric: tabular-nums; }
+.job-row .prep-details { margin-top: 8px; font-size: 12px; }
+.prep-details dt { color: var(--muted); }
+.prep-details dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }

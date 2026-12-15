@@ -1277,13 +1277,44 @@ function createNodeCard(node) {
     stats.append(stat);
   }
 
-  card.append(header, route, stats, elementWithClass("div", "node-resources", nodeResourceSummary(node)));
+  card.append(header, route, stats);
+  const preparations = createNodePreparations(node);
+  if (preparations) card.append(preparations);
+  card.append(elementWithClass("div", "node-resources", nodeResourceSummary(node)));
   if (state.metricsAvailable) {
     card.append(createNodeHistory(node));
     void loadNodeHistory(node);
   }
   return card;
 }
+
+// Offline-download encodes running on this node: file, source and target
+// codecs, progress, time left and the size change.
+function createNodePreparations(node) {
+  if (typeof Preparations === "undefined") return null;
+  const jobs = Preparations.forNode(node.id);
+  if (!jobs.length) return null;
+  const wrapper = elementWithClass("section", "node-preps");
+  wrapper.append(elementWithClass("h3", "node-preps-heading", `Przygotowanie pobrań · ${jobs.length}`));
+  const list = elementWithClass("ol", "prep-list");
+  list.append(...jobs.map(job => Preparations.card(job)));
+  wrapper.append(list);
+  return wrapper;
+}
+
+function refreshNodePreparations() {
+  for (const node of state.nodes) {
+    const card = elements.nodes.querySelector(`.node-card[data-node-id="${CSS.escape(String(node.id))}"]`);
+    if (!card) continue;
+    const next = createNodePreparations(node);
+    const current = card.querySelector(".node-preps");
+    if (current && next) current.replaceWith(next);
+    else if (current) current.remove();
+    else if (next) card.querySelector(".node-stats")?.after(next);
+  }
+}
+
+window.addEventListener("preparations-change", refreshNodePreparations);
 
 function renderNodes() {
   const nodes = [...state.nodes].sort(
