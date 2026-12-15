@@ -18,11 +18,11 @@ const PlaybackActivity = (() => {
   }
   // Why Silo closed the play. A normal stop by the viewer needs no note.
   const endReasons = {
-    terminated: "Zatrzymane przez administratora",
-    expired: "Wygasło: aplikacja przestała się odzywać (np. telefon zasnął albo aplikację zamknięto bez zatrzymania)",
-    aborted: "Przerwane przez serwer (błąd odtwarzania)",
-    replaced: "Zastąpione nową sesją (aplikacja zmieniła sposób odtwarzania albo wersję pliku)",
-    lost: "Utracone: Siloscope stracił z nim kontakt",
+    terminated: "zatrzymane przez admina",
+    expired: "aplikacja przestała odpowiadać",
+    aborted: "błąd serwera",
+    replaced: "zastąpione nową sesją",
+    lost: "utracono połączenie",
   };
   function endReason(value) {
     if (!value || value === "stopped") return "";
