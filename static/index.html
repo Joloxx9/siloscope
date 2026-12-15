@@ -11,7 +11,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=pl-20261215-r1">
     <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png?v=pl-20261215-r1">
     <link rel="manifest" href="/site.webmanifest?v=pl-20261215-r1">
-    <link rel="stylesheet" href="/styles.css?v=pl-20261215-r12">
+    <link rel="stylesheet" href="/styles.css?v=pl-20261215-r13">
     <script src="/i18n.js?v=pl-20261215-r1" defer></script>
     <script src="/preferences.js?v=pl-20261215-r1" defer></script>
     <script src="/time-ago.js?v=pl-20261215-r1" defer></script>
@@ -30,6 +30,7 @@
     <script src="/library.js?v=pl-20261215-r1" defer></script>
     <script src="/jobs.js?v=pl-20261215-r1" defer></script>
     <script src="/subtitles.js?v=pl-20261215-r1" defer></script>
+    <script src="/trickplay.js?v=pl-20261215-r13" defer></script>
     <script src="/diagnostics.js?v=pl-20261215-r10" defer></script>
     <script src="/server-info.js?v=pl-20261215-r8" defer></script>
     <script src="/broadcast.js?v=pl-20261215-r1" defer></script>
@@ -180,6 +181,23 @@
             <strong>Ładowanie aktywnych zadań</strong>
           </div>
         </div>
+      </section>
+
+      <section class="jobs-section trickplay-section" data-view="tasks" aria-labelledby="trickplay-heading" hidden>
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">Podglądy na pasku przewijania</p>
+            <h2 id="trickplay-heading">Trickplay</h2>
+          </div>
+          <span id="trickplay-summary" class="metric-detail" role="status"></span>
+        </div>
+        <div id="trickplay-libraries" class="subtitle-stats"></div>
+        <div class="trickplay-scan-bar">
+          <button id="trickplay-scan" class="settings-command" type="button">Znajdź pliki z błędami</button>
+          <span id="trickplay-scan-status" class="metric-detail" role="status"></span>
+        </div>
+        <p id="trickplay-status" class="inline-message" role="status"></p>
+        <ol id="trickplay-problems" class="job-list"></ol>
       </section>
 
       <section class="jobs-section diagnostics-section" data-view="tasks" aria-labelledby="diagnostics-heading" hidden>

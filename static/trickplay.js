@@ -1,0 +1,148 @@
+"use strict";
+
+// Zadania › Trickplay: per-library preview status, a scan for failing files
+// and a button to queue an item's previews again.
+(() => {
+  const section = document.querySelector(".trickplay-section");
+  const libraries = document.getElementById("trickplay-libraries");
+  const summary = document.getElementById("trickplay-summary");
+  const scanButton = document.getElementById("trickplay-scan");
+  const scanStatus = document.getElementById("trickplay-scan-status");
+  const status = document.getElementById("trickplay-status");
+  const problems = document.getElementById("trickplay-problems");
+  if (!section || !libraries) return;
+
+  const STATES = { unusable: "Nie da się wygenerować", pending: "Czeka na ponowienie", running: "W trakcie", ready: "Gotowy", off: "Wyłączony" };
+  const SIDECARS = { sidecar_stale: "plik .trickplay/.bif jest od innej wersji wideo", sidecar_invalid: "plik .trickplay/.bif jest uszkodzony", awaiting_sidecar: "czeka na plik .trickplay/.bif" };
+  let timer = 0;
+  let loading = false;
+  const queued = new Set();
+
+  function node(tag, className, text) {
+    const element = document.createElement(tag);
+    if (className) element.className = className;
+    if (text != null) element.textContent = text;
+    return element;
+  }
+  const number = value => Number(value || 0).toLocaleString("pl-PL");
+  function size(bytes) {
+    if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+    const units = ["B", "KB", "MB", "GB", "TB"];
+    let index = 0;
+    while (bytes >= 1024 && index < units.length - 1) { bytes /= 1024; index++; }
+    return `${bytes.toLocaleString("pl-PL", { maximumFractionDigits: index >= 3 ? 1 : 0 })} ${units[index]}`;
+  }
+
+  function renderLibraries(items) {
+    let unusable = 0;
+    let pending = 0;
+    libraries.replaceChildren(...items.map(library => {
+      unusable += library.unusable;
+      pending += library.pending + library.running;
+      const row = node("div", "subtitle-stat trickplay-library");
+      const parts = [`${number(library.ready)} gotowych`];
+      if (library.running) parts.push(`${number(library.running)} w trakcie`);
+      if (library.pending) parts.push(`${number(library.pending)} w kolejce`);
+      if (library.unusable) parts.push(`${number(library.unusable)} z błędem`);
+      if (library.awaiting_sidecar) parts.push(`${number(library.awaiting_sidecar)} czeka na plik obok wideo`);
+      parts.push(size(library.sheet_bytes));
+      const detail = node("span", library.unusable ? "subtitle-error" : "metric-detail", parts.join(" · "));
+      row.append(node("strong", "", library.name), detail);
+      return row;
+    }));
+    summary.textContent = unusable ? `${number(unusable)} z błędem` : pending ? `${number(pending)} w kolejce` : "Wszystko gotowe";
+  }
+
+  function problemRow(item) {
+    const row = node("li", "job-row");
+    const heading = node("div", "job-heading");
+    const copy = node("div", "job-copy");
+    copy.append(node("strong", "job-title", `${item.title}${item.year ? ` (${item.year})` : ""}`));
+    copy.append(node("span", "job-subtitle", item.type === "series" ? `Serial · plików z błędem: ${item.files.length}` : "Film"));
+    heading.append(copy);
+    row.append(heading);
+    for (const file of item.files) {
+      const lines = node("div", "trickplay-file");
+      if (file.label && item.type === "series") lines.append(node("strong", "", file.label));
+      const reason = [STATES[file.state] || file.state, file.failures ? `nieudane próby: ${file.failures}` : "", SIDECARS[file.sidecar_status] || ""].filter(Boolean).join(" · ");
+      lines.append(node("span", "metric-detail", reason));
+      if (file.last_error) lines.append(node("code", "trickplay-error", file.last_error));
+      lines.append(node("span", "metric-detail subtitle-path", file.path || `Plik #${file.file_id}`));
+      row.append(lines);
+    }
+    const actions = node("div", "subtitle-actions");
+    const retry = node("button", "settings-command subtitle-action", queued.has(item.id) ? "W kolejce" : "Ponów generowanie");
+    retry.type = "button";
+    retry.disabled = queued.has(item.id);
+    retry.addEventListener("click", async () => {
+      retry.disabled = true;
+      retry.textContent = "Wysyłanie…";
+      try {
+        const response = await fetch(`/api/trickplay/items/${encodeURIComponent(item.id)}/regenerate`, { method: "POST" });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.error || "Nie udało się ponowić");
+        queued.add(item.id);
+        retry.textContent = payload.requeued ? `W kolejce (${payload.requeued})` : "W kolejce";
+        status.textContent = `${item.title}: ponowiono generowanie. Silo zrobi to przed resztą kolejki.`;
+      } catch (error) {
+        retry.disabled = false;
+        retry.textContent = "Ponów generowanie";
+        status.textContent = error.message;
+      }
+    });
+    actions.append(retry);
+    row.append(actions);
+    return row;
+  }
+
+  function renderScan(scan) {
+    scanButton.disabled = scan.running;
+    scanButton.textContent = scan.running ? "Szukanie…" : scan.finished_at ? "Szukaj ponownie" : "Znajdź pliki z błędami";
+    if (scan.running) scanStatus.textContent = scan.total ? `Sprawdzono ${number(scan.checked)} z ${number(scan.total)}` : "Czytanie katalogu…";
+    else if (scan.error) scanStatus.textContent = scan.error;
+    else if (scan.finished_at) scanStatus.textContent = `Sprawdzono ${new Date(scan.finished_at).toLocaleString("pl-PL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`;
+    else scanStatus.textContent = "";
+    const items = scan.items || [];
+    problems.replaceChildren(...items.map(problemRow));
+    if (!scan.running && scan.finished_at && !scan.error && !items.length) problems.replaceChildren(node("li", "metric-detail", "Nie znaleziono plików z błędami"));
+  }
+
+  async function load() {
+    if (loading) return;
+    loading = true;
+    try {
+      const response = await fetch("/api/trickplay", { cache: "no-store" });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || "Nie udało się pobrać stanu trickplay");
+      if (payload.error) status.textContent = payload.error;
+      else if (status.dataset.sticky !== "1") status.textContent = "";
+      renderLibraries(payload.libraries?.items || []);
+      renderScan(payload.scan || {});
+      window.clearTimeout(timer);
+      if (!section.hidden) timer = window.setTimeout(load, payload.scan?.running ? 2_000 : 30_000);
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      loading = false;
+    }
+  }
+
+  scanButton.addEventListener("click", async () => {
+    scanButton.disabled = true;
+    queued.clear();
+    try {
+      const response = await fetch("/api/trickplay/scan", { method: "POST" });
+      if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || "Nie udało się rozpocząć szukania");
+    } catch (error) {
+      status.textContent = error.message;
+    }
+    void load();
+  });
+
+  const loadIfShown = () => {
+    if (section.hidden) window.clearTimeout(timer);
+    else void load();
+  };
+  new MutationObserver(loadIfShown).observe(section, { attributes: true, attributeFilter: ["hidden"] });
+  loadIfShown();
+})();

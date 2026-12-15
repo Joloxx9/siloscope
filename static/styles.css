@@ -2170,3 +2170,11 @@ body {
 .session-state.is-playing { color: var(--success, #3ecf8e); }
 .session-state.is-paused { color: var(--warning, #f5b84b); }
 .session-progress-time { white-space: nowrap; }
+
+/* Zadania › Trickplay. */
+.trickplay-section { margin-top: 32px; }
+.trickplay-library { align-items: baseline; }
+.trickplay-library > span { text-align: right; }
+.trickplay-scan-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 14px 0 4px; }
+.trickplay-file { display: grid; gap: 3px; margin-top: 10px; padding-left: 10px; border-left: 2px solid var(--border); font-size: 13px; min-width: 0; }
+.trickplay-error { display: block; padding: 6px 8px; border-radius: 6px; background: var(--surface); color: #ff8a80; font-size: 11px; white-space: pre-wrap; overflow-wrap: anywhere; }
