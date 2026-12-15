@@ -1018,7 +1018,6 @@ function createSessionCard(session) {
   const bitrateTag = tags.querySelector(".session-bitrate");
   if (bitrateTag) bitrateTag.title = `Bitrate pliku źródłowego: ${bitrateTag.textContent}`;
   addTag(tags, session.client_label || session.client_name, "session-client");
-  addTag(tags, session.profile_name || session.profile_id, "session-profile");
   copy.append(tags);
 
   const duration = Number(session.file_duration);
@@ -1031,7 +1030,10 @@ function createSessionCard(session) {
     copy.append(track);
   }
 
-  const username = session.username || `Użytkownik ${session.user_id || ""}`.trim();
+  const account = session.username || `Użytkownik ${session.user_id || ""}`.trim();
+  // Account first, then the profile watching, as in the history: "Kamil (Marta)".
+  const profile = session.profile_name || "";
+  const username = profile && profile !== account ? `${account} (${profile})` : account;
   const footer = elementWithClass("div", "session-footer");
   // Start time and the estimated end time stack on the right,
   // centred as one block against the avatar and username.
