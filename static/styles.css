@@ -2163,3 +2163,10 @@ body {
   .bottom-tabs { padding-inline: max(8px, env(safe-area-inset-left)); }
   .tab-button { padding-inline: 2px; font-size: 9px; }
 }
+
+/* Session card: play state and live position under the progress bar. */
+.session-progress { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.session-state { font-weight: 700; white-space: nowrap; }
+.session-state.is-playing { color: var(--success, #3ecf8e); }
+.session-state.is-paused { color: var(--warning, #f5b84b); }
+.session-progress-time { white-space: nowrap; }

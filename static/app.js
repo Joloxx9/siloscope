@@ -455,6 +455,32 @@ document.addEventListener("pointerdown", (event) => {
   }
 }, true);
 
+// Live position of a session card: Silo's position plus the time since it was
+// read while playing (Silo documents position_updated_at for exactly this).
+function clockText(seconds) {
+  const total = Math.max(0, Math.floor(seconds));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const secs = String(total % 60).padStart(2, "0");
+  return hours ? `${hours}:${String(minutes).padStart(2, "0")}:${secs}` : `${minutes}:${secs}`;
+}
+
+function tickProgress(time, fill) {
+  const duration = Number(time.dataset.duration);
+  let position = Number(time.dataset.position);
+  const updated = Number(time.dataset.updated);
+  if (!time.dataset.paused && Number.isFinite(updated)) position += Math.max(0, (Date.now() - updated) / 1000);
+  position = Math.min(duration, position);
+  time.textContent = `${clockText(position)} / ${clockText(duration)}`;
+  if (fill) fill.style.width = `${Math.min(100, Math.max(0, (position / duration) * 100))}%`;
+}
+
+window.setInterval(() => {
+  for (const time of document.querySelectorAll(".session-progress-time")) {
+    tickProgress(time, time.closest(".session-copy")?.querySelector(".progress-fill"));
+  }
+}, 5_000);
+
 function stopScrub(svg) {
   const view = chartViews.get(svg);
   if (!view) return;
@@ -1035,6 +1061,21 @@ function createSessionCard(session) {
     track.append(fill);
     copy.append(track);
   }
+  // Play state and position, e.g. "▶ Odtwarzanie · 12:34 / 45:10"; the time advances every 5 s.
+  const progress = elementWithClass("div", "session-progress");
+  const playState = elementWithClass("span", `session-state ${session.is_paused ? "is-paused" : "is-playing"}`, session.is_paused ? "Ⅱ Pauza" : "▶ Odtwarzanie");
+  progress.append(playState);
+  if (duration > 0 && position >= 0) {
+    const time = elementWithClass("span", "session-progress-time");
+    time.dataset.position = String(position);
+    time.dataset.duration = String(duration);
+    time.dataset.paused = session.is_paused ? "1" : "";
+    const updated = Date.parse(session.position_updated_at || "");
+    if (Number.isFinite(updated)) time.dataset.updated = String(updated);
+    progress.append(time);
+    tickProgress(time, copy.querySelector(".progress-fill"));
+  }
+  copy.append(progress);
 
   const account = session.username || `Użytkownik ${session.user_id || ""}`.trim();
   // Account first, then the profile watching, as in the history: "Kamil (Marta)".
