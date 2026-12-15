@@ -13,10 +13,12 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const CHART_RANGES = [
   ["live", "Na żywo", 0],
   ["1h", "1h", 60 * 60_000],
+  ["6h", "6h", 6 * 60 * 60_000],
+  ["12h", "12h", 12 * 60 * 60_000],
   ["24h", "24h", 24 * 60 * 60_000],
-  ["7d", "7d", 7 * 24 * 60 * 60_000],
-  ["30d", "30d", 30 * 24 * 60 * 60_000],
-  ["90d", "90d", 90 * 24 * 60 * 60_000],
+  ["7d", "Tydzień", 7 * 24 * 60 * 60_000],
+  ["30d", "30 dni", 30 * 24 * 60 * 60_000],
+  ["90d", "90 dni", 90 * 24 * 60 * 60_000],
 ];
 const RANGE_REFRESH_MS = 60_000;
 const CHART_RANGE_KEY = "siloscope.chartRange";
@@ -1295,17 +1297,20 @@ async function loadRangeHistory(force = false) {
 function renderRangePickers() {
   for (const picker of document.querySelectorAll(".range-picker")) {
     picker.hidden = !state.metricsAvailable;
-    if (picker.childElementCount === 0) {
+    let select = picker.querySelector("select");
+    if (!select) {
+      select = elementWithClass("select", "range-select", "");
+      select.setAttribute("aria-label", "Zakres wykresu");
       for (const [key, label] of CHART_RANGES) {
-        const button = elementWithClass("button", "range-option", label);
-        button.type = "button";
-        button.dataset.range = key;
-        button.title = key === "live" ? "Ostatnie minuty, co 5 sekund" : `Ostatnie ${key} z historii Siloscope`;
-        button.addEventListener("click", () => void selectChartRange(key));
-        picker.append(button);
+        const option = document.createElement("option");
+        option.value = key;
+        option.textContent = label;
+        select.append(option);
       }
+      select.addEventListener("change", () => void selectChartRange(select.value));
+      picker.append(select);
     }
-    for (const button of picker.children) button.setAttribute("aria-pressed", String(button.dataset.range === state.range));
+    select.value = state.range;
   }
 }
 

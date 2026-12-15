@@ -241,6 +241,7 @@ type metricRange struct {
 var metricRanges = map[string]metricRange{
 	"1h":  {time.Hour, time.Minute},
 	"6h":  {6 * time.Hour, time.Minute},
+	"12h": {12 * time.Hour, 2 * time.Minute},
 	"24h": {24 * time.Hour, 5 * time.Minute},
 	"7d":  {7 * 24 * time.Hour, 30 * time.Minute},
 	"30d": {30 * 24 * time.Hour, 2 * time.Hour},
@@ -255,7 +256,7 @@ func (a *application) metricsJSON(w http.ResponseWriter, r *http.Request) {
 	name := r.URL.Query().Get("range")
 	selected, ok := metricRanges[name]
 	if !ok {
-		writeJSONError(w, http.StatusBadRequest, "zakres musi być jednym z: 1h, 6h, 24h, 7d, 30d, 90d")
+		writeJSONError(w, http.StatusBadRequest, "zakres musi być jednym z: 1h, 6h, 12h, 24h, 7d, 30d, 90d")
 		return
 	}
 	source := r.URL.Query().Get("source")

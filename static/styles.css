@@ -1669,9 +1669,8 @@ h2 {
 
 .range-picker { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 16px; }
 .range-picker[hidden] { display: none; }
-.range-option { min-width: 44px; min-height: 36px; padding: 0 12px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
-.range-option[aria-pressed="true"] { border-color: var(--primary); background: var(--primary-soft); color: var(--text); }
-.range-option:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.range-select { min-height: 40px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
+.range-select:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .node-history { display: grid; gap: 6px; min-width: 0; }
 .node-history-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; color: var(--muted); font-size: 10px; }
 .node-history-key::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 50%; background: var(--key-color); }
