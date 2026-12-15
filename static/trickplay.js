@@ -67,6 +67,8 @@
       const reason = [STATES[file.state] || file.state, file.failures ? `nieudane próby: ${file.failures}` : "", SIDECARS[file.sidecar_status] || ""].filter(Boolean).join(" · ");
       lines.append(node("span", "metric-detail", reason));
       if (file.last_error) lines.append(node("code", "trickplay-error", file.last_error));
+      // Unusable with no failed attempt: Silo found the file ineligible, not an FFmpeg error.
+      else if (file.state === "unusable" && !file.failures) lines.append(node("span", "metric-detail", "Silo uznało plik za nieprzydatny: brak pliku, nieodczytane informacje o pliku, zerowa długość albo tylko dźwięk. Zwykle pomaga ponowne skanowanie biblioteki w Silo albo podmiana pliku."));
       lines.append(node("span", "metric-detail subtitle-path", file.path || `Plik #${file.file_id}`));
       row.append(lines);
     }
