@@ -70,22 +70,30 @@
       // Unusable with no failed attempt: Silo found the file ineligible, not an FFmpeg error.
       else if (file.state === "unusable" && !file.failures) lines.append(node("span", "metric-detail", "Silo uznało plik za nieprzydatny: brak pliku, nieodczytane informacje o pliku, zerowa długość albo tylko dźwięk. Zwykle pomaga ponowne skanowanie biblioteki w Silo albo podmiana pliku."));
       lines.append(node("span", "metric-detail subtitle-path", file.path || `Plik #${file.file_id}`));
+      if (item.type === "series" && file.item_id) lines.append(retryButton(file.item_id, file.label || item.title));
       row.append(lines);
     }
+    // A series' own regeneration redoes every episode, so each file gets its own button.
+    const perFile = item.type === "series" && item.files.every(file => file.item_id);
+    if (!perFile) row.append(retryButton(item.id, item.title));
+    return row;
+  }
+
+  function retryButton(id, title) {
     const actions = node("div", "subtitle-actions");
-    const retry = node("button", "settings-command subtitle-action", queued.has(item.id) ? "W kolejce" : "Ponów generowanie");
+    const retry = node("button", "settings-command subtitle-action", queued.has(id) ? "W kolejce" : "Ponów generowanie");
     retry.type = "button";
-    retry.disabled = queued.has(item.id);
+    retry.disabled = queued.has(id);
     retry.addEventListener("click", async () => {
       retry.disabled = true;
       retry.textContent = "Wysyłanie…";
       try {
-        const response = await fetch(`/api/trickplay/items/${encodeURIComponent(item.id)}/regenerate`, { method: "POST", headers: { "Content-Type": "application/json", "X-Siloscope-Settings": "1" }, body: "{}" });
+        const response = await fetch(`/api/trickplay/items/${encodeURIComponent(id)}/regenerate`, { method: "POST", headers: { "Content-Type": "application/json", "X-Siloscope-Settings": "1" }, body: "{}" });
         const payload = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(payload.error || "Nie udało się ponowić");
-        queued.add(item.id);
-        retry.textContent = payload.requeued ? `W kolejce (${payload.requeued})` : "W kolejce";
-        status.textContent = `${item.title}: ponowiono generowanie. Silo zrobi to przed resztą kolejki.`;
+        queued.add(id);
+        retry.textContent = "W kolejce";
+        status.textContent = `${title}: ponowiono generowanie. Silo zrobi to przed resztą kolejki.`;
       } catch (error) {
         retry.disabled = false;
         retry.textContent = "Ponów generowanie";
@@ -93,7 +101,7 @@
       }
     });
     actions.append(retry);
-    row.append(actions);
+    return actions;
     return row;
   }
 

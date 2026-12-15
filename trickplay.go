@@ -23,6 +23,7 @@ const (
 
 type trickplayProblemFile struct {
 	FileID        string `json:"file_id"`
+	ItemID        string `json:"item_id,omitempty"` // the movie or episode holding the file, to regenerate just it
 	Label         string `json:"label,omitempty"`
 	Path          string `json:"path,omitempty"`
 	State         string `json:"state"`
@@ -186,7 +187,7 @@ func (a *application) runTrickplayScan() {
 		}
 		for _, item := range page.Items {
 			for _, version := range item.Versions {
-				files[version.FileID] = trickplayProblemFile{Label: item.label(), Path: version.FilePath}
+				files[version.FileID] = trickplayProblemFile{ItemID: item.ContentID, Label: item.label(), Path: version.FilePath}
 			}
 			if item.Type == "movie" || item.Type == "series" {
 				parents = append(parents, item)
@@ -219,7 +220,7 @@ func (a *application) runTrickplayScan() {
 					continue
 				}
 				if known, ok := files[file.FileID]; ok {
-					file.Label, file.Path = known.Label, known.Path
+					file.ItemID, file.Label, file.Path = known.ItemID, known.Label, known.Path
 				}
 				problem.Files = append(problem.Files, file)
 			}
@@ -261,7 +262,17 @@ func (a *application) regenerateTrickplay(w http.ResponseWriter, r *http.Request
 		trickplayScan.mu.Lock()
 		items := trickplayScan.state.Items[:0]
 		for _, item := range trickplayScan.state.Items {
-			if item.ID != id {
+			if item.ID == id {
+				continue
+			}
+			files := make([]trickplayProblemFile, 0, len(item.Files))
+			for _, file := range item.Files {
+				if file.ItemID != id {
+					files = append(files, file)
+				}
+			}
+			if len(files) > 0 {
+				item.Files = files
 				items = append(items, item)
 			}
 		}
