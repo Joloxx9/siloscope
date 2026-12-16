@@ -1010,6 +1010,8 @@ function sessionActions(session) {
   const paused = Boolean(session.is_paused);
   bar.append(
     button(paused ? "▶ Wznów" : "Ⅱ Pauza", "", async () => {
+      const who = session.username || "użytkownika";
+      if (!window.confirm(paused ? `Wznowić odtwarzanie „${sessionTitle(session)}” u ${who}?` : `Wstrzymać odtwarzanie „${sessionTitle(session)}” u ${who}?`)) return;
       say(paused ? "Wznawianie…" : "Pauzowanie…");
       try {
         await post("/api/playback/command", { id, action: paused ? "resume" : "pause" });

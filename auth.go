@@ -23,7 +23,8 @@ import (
 
 // Siloscope sign-in.
 //
-// Siloscope has no accounts of its own. The sign-in page sends the username
+// Siloscope has no accounts of its own (see auth_offline.go for the
+// emergency sign-in used while Silo is down). The sign-in page sends the username
 // and password to Silo's own login API (and the second step, for accounts
 // with two-step sign-in). Only an administrator account is admitted. Siloscope
 // then signs out of Silo straight away, so no Silo session is left behind,
@@ -58,6 +59,8 @@ type authService struct {
 	byName    *attemptLimiter
 
 	launch *launchService
+
+	pending pendingVerifiers // emergency sign-in hashes waiting for a second step
 }
 
 // defaultTrustedProxies trusts only this machine: nginx or Tailscale serve
@@ -400,7 +403,10 @@ func writeAuthJSON(writer http.ResponseWriter, status int, value any) {
 //
 // nameKey, when set, is the per-name budget to clear once Silo accepts the
 // password: a correct password clears the count, as it does in Silo.
-func (auth *authService) finish(writer http.ResponseWriter, request *http.Request, response *http.Response, raw []byte, nameKey string) {
+//
+// password is set on the password step and challenge on the second step;
+// either lets an admitted administrator's emergency sign-in hash be saved.
+func (auth *authService) finish(writer http.ResponseWriter, request *http.Request, response *http.Response, raw []byte, nameKey, password, challenge string) {
 	if nameKey != "" && (response.StatusCode == http.StatusOK || problemID(raw) == "second_factor_required") {
 		auth.byName.reset(nameKey)
 	}
@@ -424,12 +430,24 @@ func (auth *authService) finish(writer http.ResponseWriter, request *http.Reques
 			writeJSONError(writer, http.StatusInternalServerError, "Nie udało się utworzyć sesji")
 			return
 		}
+		var verifier *offlineVerifier
+		if password != "" {
+			verifier, _ = newOfflineVerifier(password)
+		} else if challenge != "" {
+			verifier = auth.pending.take(challenge)
+		}
+		auth.rememberOffline(verifier, result.User.ID, result.User.Username)
 		writeAuthJSON(writer, http.StatusOK, map[string]any{"signed_in": true, "username": result.User.Username})
 	case problemID(raw) == "second_factor_required":
 		methods := []string{}
 		for _, method := range strings.Split(response.Header.Get("Silo-Second-Factor-Methods"), ",") {
 			if method = strings.TrimSpace(method); method == "totp" || method == "recovery" {
 				methods = append(methods, method)
+			}
+		}
+		if next := response.Header.Get("Silo-Second-Factor-Challenge"); password != "" && next != "" {
+			if verifier, err := newOfflineVerifier(password); err == nil {
+				auth.pending.put(next, verifier)
 			}
 		}
 		writeAuthJSON(writer, http.StatusOK, map[string]any{"second_factor": true, "challenge": response.Header.Get("Silo-Second-Factor-Challenge"), "methods": methods})
@@ -472,11 +490,11 @@ func (auth *authService) loginJSON(writer http.ResponseWriter, request *http.Req
 		return
 	}
 	response, raw, err := auth.siloAuth(request.Context(), "/api/v2/auth/login", map[string]string{"username": strings.TrimSpace(input.Username), "password": input.Password}, client)
-	if err != nil {
-		writeJSONError(writer, http.StatusBadGateway, "Silo jest niedostępne. Spróbuj za chwilę.")
+	if siloUnreachable(response, err) {
+		auth.offlineSignIn(writer, request, input.Username, input.Password, nameKey)
 		return
 	}
-	auth.finish(writer, request, response, raw, nameKey)
+	auth.finish(writer, request, response, raw, nameKey, input.Password, "")
 }
 
 func (auth *authService) secondFactorJSON(writer http.ResponseWriter, request *http.Request) {
@@ -506,7 +524,7 @@ func (auth *authService) secondFactorJSON(writer http.ResponseWriter, request *h
 		writeJSONError(writer, http.StatusBadGateway, "Silo jest niedostępne. Spróbuj za chwilę.")
 		return
 	}
-	auth.finish(writer, request, response, raw, "")
+	auth.finish(writer, request, response, raw, "", "", input.Challenge)
 }
 
 func (auth *authService) logoutJSON(writer http.ResponseWriter, request *http.Request) {
@@ -646,6 +664,7 @@ func (auth *authService) endUser(userID string) {
 	for _, hash := range ended {
 		auth.persist(hash, nil)
 	}
+	auth.forgetOffline(userID)
 	if len(ended) > 0 {
 		log.Printf("signed out %d Siloscope session(s) for Silo user %s: no longer an enabled administrator", len(ended), userID)
 	}

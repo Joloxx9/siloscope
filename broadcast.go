@@ -96,22 +96,67 @@ func (a *application) siloCollection(ctx context.Context, path string) ([]byte, 
 	return a.fetchCollection(ctx, upstream)
 }
 
+// emailUsers lists every address that can be emailed: each enabled
+// account's own address and the notification address of each of its
+// profiles (fork Silo's newsletter recipients), one entry per address.
+// ID is "account:<user>" or "profile:<user>:<profile>"; Username is the
+// label shown in the dialog.
 func (a *application) emailUsers(ctx context.Context) ([]siloUser, error) {
 	body, err := a.siloCollection(ctx, "/api/v2/admin/users")
 	if err != nil {
 		return nil, err
 	}
-	var users []siloUser
-	if err := json.Unmarshal(body, &users); err != nil {
+	var accounts []siloUser
+	if err := json.Unmarshal(body, &accounts); err != nil {
 		return nil, fmt.Errorf("decode Silo users: %w", err)
 	}
-	withEmail := make([]siloUser, 0, len(users))
-	for _, user := range users {
-		if user.Enabled && strings.Contains(user.Email, "@") {
-			withEmail = append(withEmail, user)
+	enabled := make(map[string]siloUser, len(accounts))
+	for _, account := range accounts {
+		if account.Enabled {
+			enabled[account.ID] = account
 		}
 	}
-	return withEmail, nil
+	type profileAddress struct {
+		UserID      json.Number `json:"user_id"` // a number here, a string in /admin/users
+		ProfileID   string      `json:"profile_id"`
+		ProfileName string      `json:"profile_name"`
+		Email       string      `json:"email"`
+	}
+	var profiles struct {
+		Items []profileAddress `json:"items"`
+	}
+	request, _ := http.NewRequestWithContext(ctx, http.MethodGet, "/", nil)
+	if raw, status, err := a.transcoderRequest(request, http.MethodGet, "/api/v2/admin/notifications/newsletter/recipients", nil); err != nil || status != http.StatusOK || json.Unmarshal(raw, &profiles) != nil {
+		// Without the fork's newsletter, only account addresses are known.
+		log.Printf("profile email addresses: status %d, %v", status, err)
+		profiles.Items = nil
+	}
+
+	seen := map[string]bool{}
+	var list []siloUser
+	add := func(id, label, address string) {
+		address = strings.TrimSpace(address)
+		key := strings.ToLower(address)
+		if !strings.Contains(address, "@") || seen[key] {
+			return
+		}
+		seen[key] = true
+		list = append(list, siloUser{ID: id, Username: label, Email: address, Enabled: true})
+	}
+	for _, account := range accounts {
+		if !account.Enabled {
+			continue
+		}
+		add("account:"+account.ID, account.Username+" (konto)", account.Email)
+		for _, profile := range profiles.Items {
+			if profile.UserID.String() != account.ID {
+				continue
+			}
+			label := account.Username + " · profil " + profile.ProfileName
+			add("profile:"+account.ID+":"+profile.ProfileID, label, profile.Email)
+		}
+	}
+	return list, nil
 }
 
 // allLiveSessions includes ignored users: a restart reaches them too.

@@ -50,7 +50,7 @@ const Broadcast = (() => {
   function emailNote(available) {
     const email = info.email;
     const parts = available
-      ? [`Wysyłane z ${email.from} (${email.source === "manual" ? "dane wpisane ręcznie" : "dane z serwera Silo"}), jeden e-mail na użytkownika.`, email.note]
+      ? [`Wysyłane z ${email.from} (${email.source === "manual" ? "dane wpisane ręcznie" : "dane z serwera Silo"}), jeden e-mail na adres.`, email.note]
       : [email.reason || "E-mail jest niedostępny."];
     if (email.users_from_copy) parts.push("Lista użytkowników pochodzi z ostatniej zapisanej kopii.");
     if (available && email.sending) parts.push("Inna wysyłka jeszcze trwa.");
@@ -62,7 +62,7 @@ const Broadcast = (() => {
     titleLabel.firstChild.textContent = screen ? "Tytuł (opcjonalnie)" : "Temat";
     title.required = !screen;
     message.maxLength = screen ? 2048 : 20000;
-    recipientsHeading.textContent = screen ? "Kto teraz ogląda" : "Użytkownicy";
+    recipientsHeading.textContent = screen ? "Kto teraz ogląda" : "Konta i profile";
     const items = screen
       ? sessions.map(session => ({ id: session.session_id, label: sessionLabel(session) }))
       : (info?.email.users || []).map(user => ({ id: user.id, label: `${user.username} <${user.email}>` }));
@@ -162,7 +162,10 @@ const Broadcast = (() => {
     if (send.disabled) return;
     const screen = kind() === "screen";
     const ids = selectedIds();
-    if (!screen && !window.confirm(`Wysłać ten e-mail do ${PL.count(ids.length, ["użytkownika", "użytkowników", "użytkowników"])}?`)) return;
+    const question = screen
+      ? `Wyświetlić tę wiadomość na ${PL.count(ids.length, ["ekranie", "ekranach", "ekranach"])}?`
+      : `Wysłać ten e-mail na ${PL.count(ids.length, ["adres", "adresy", "adresów"])}?`;
+    if (!window.confirm(question)) return;
     sending = true;
     updateSend();
     results.replaceChildren();
