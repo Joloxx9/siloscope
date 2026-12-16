@@ -214,6 +214,7 @@ func main() {
 	app.auth.load(ctx)
 	go app.auth.recheck(ctx)
 	go app.runActivity(ctx)
+	go app.keepSiloEmailCopy()
 	go app.runLibraryUsage(ctx)
 	if app.store != nil {
 		go newSiloIngester(app, app.store).run(ctx)

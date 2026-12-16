@@ -35,6 +35,7 @@ type connectionField struct {
 	Label       string   `json:"label"`
 	Kind        string   `json:"kind"` // text, url, secret, number, bool, select
 	Options     []string `json:"options,omitempty"`
+	Labels      []string `json:"labels,omitempty"` // shown for Options, same order
 	Placeholder string   `json:"placeholder,omitempty"`
 	Help        string   `json:"help,omitempty"`
 	Required    bool     `json:"required,omitempty"`
@@ -48,6 +49,7 @@ var connectionFields = []connectionField{
 	{Key: "IGNORE_USERS", Group: "Silo", Label: "Ignorowani użytkownicy", Kind: "text", Placeholder: "alex, bob", Help: "Oddzieleni przecinkami. Ich odtwarzanie jest pomijane w Odtwarzaniu, historii i statystykach."},
 	{Key: "AUTH_MODE", Group: "Logowanie", Label: "Logowanie", Kind: "select", Options: []string{"silo", "none"}, Help: "silo: logowanie kontem administratora Silo. none: tylko za proxy, które samo uwierzytelnia.", Setup: true},
 	{Key: "TRUSTED_PROXIES", Group: "Logowanie", Label: "Zaufane proxy", Kind: "text", Placeholder: "127.0.0.0/8,::1/128", Help: "Adresy, którym wierzy się w nagłówkach X-Forwarded-For i X-Forwarded-Host."},
+	{Key: "EMAIL_SOURCE", Group: "E-mail", Label: "Dane wysyłki", Kind: "select", Options: []string{"silo", "manual"}, Labels: []string{"Z serwera Silo", "Wpisane ręcznie"}, Help: "Z serwera Silo: Siloscope pobiera ustawienia SMTP Silo (z hasłem) i trzyma ich kopię, więc wyśle e-mail także wtedy, gdy Silo nie działa. Pola poniżej są wtedy pomijane."},
 	{Key: "SMTP_HOST", Group: "E-mail", Label: "Serwer SMTP", Kind: "text", Placeholder: "smtp.example.com"},
 	{Key: "SMTP_PORT", Group: "E-mail", Label: "Port SMTP", Kind: "number", Placeholder: "587", Help: "587 używa STARTTLS, 465 używa TLS."},
 	{Key: "SMTP_USERNAME", Group: "E-mail", Label: "Użytkownik SMTP", Kind: "text"},
@@ -211,6 +213,9 @@ func (state *connectionState) validate(ctx context.Context, values map[string]st
 	}
 	if mode := strings.ToLower(strings.TrimSpace(os.Getenv("AUTH_MODE"))); mode != "" && mode != "silo" && mode != "none" {
 		return errors.New("Sign-in must be silo or none")
+	}
+	if source := strings.ToLower(strings.TrimSpace(os.Getenv("EMAIL_SOURCE"))); source != "" && source != "silo" && source != "manual" {
+		return errors.New("Email source must be silo or manual")
 	}
 	if trusted := strings.TrimSpace(os.Getenv("TRUSTED_PROXIES")); trusted != "" {
 		if _, err := parsePrefixes(trusted); err != nil {

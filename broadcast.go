@@ -159,11 +159,14 @@ func (a *application) broadcastJSON(w http.ResponseWriter, r *http.Request) {
 			Available bool `json:"available"`
 		} `json:"screen"`
 		Email struct {
-			Available bool   `json:"available"`
-			Reason    string `json:"reason,omitempty"`
-			From      string `json:"from,omitempty"`
-			Sending   bool   `json:"sending"`
-			Users     []user `json:"users"`
+			Available     bool   `json:"available"`
+			Reason        string `json:"reason,omitempty"`
+			Source        string `json:"source"`
+			Note          string `json:"note,omitempty"`
+			From          string `json:"from,omitempty"`
+			Sending       bool   `json:"sending"`
+			UsersFromCopy bool   `json:"users_from_copy"`
+			Users         []user `json:"users"`
 		} `json:"email"`
 		HistoryAvailable bool              `json:"history_available"`
 		Recent           []broadcastRecord `json:"recent"`
@@ -181,26 +184,34 @@ func (a *application) broadcastJSON(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	switch {
-	case a.mailer == nil:
-		response.Email.Reason = "Aby wysyłać e-maile, ustaw serwer, nadawcę i login SMTP w Ustawienia → Połączenia → E-mail."
-	case a.store == nil:
+	email := a.currentEmail(r.Context())
+	response.Email.Source = email.source
+	response.Email.Note = email.note
+	if email.mailer != nil {
+		response.Email.From = email.mailer.from.String()
+	}
+	if a.store == nil {
 		response.Email.Reason = "E-mail wymaga bazy Siloscope (DATABASE_PATH)."
-	default:
-		response.Email.Available = true
-		response.Email.From = a.mailer.from.String()
-		a.broadcast.mu.Lock()
-		response.Email.Sending = a.broadcast.emailing
-		a.broadcast.mu.Unlock()
-		users, err := a.emailUsers(r.Context())
-		if err != nil {
+	} else {
+		// Users are listed even when email cannot go out yet, so the
+		// recipients are visible while the settings are being fixed.
+		users, fromCopy, err := a.recipientUsers(r.Context())
+		switch {
+		case err != nil:
 			log.Printf("broadcast users: %v", err)
-			response.Email.Available = false
 			response.Email.Reason = "Nie udało się wczytać użytkowników Silo."
+		case email.mailer == nil:
+			response.Email.Reason = email.note
+		default:
+			response.Email.Available = true
 		}
+		response.Email.UsersFromCopy = fromCopy
 		for _, item := range users {
 			response.Email.Users = append(response.Email.Users, user{ID: item.ID, Username: item.Username, Email: item.Email})
 		}
+		a.broadcast.mu.Lock()
+		response.Email.Sending = a.broadcast.emailing
+		a.broadcast.mu.Unlock()
 	}
 	if a.store != nil {
 		response.HistoryAvailable = true
@@ -330,8 +341,8 @@ func (a *application) broadcastScreen(w http.ResponseWriter, r *http.Request) {
 // broadcastEmail queues one email per selected Silo user and sends them in
 // the background, one at a time; the database records each outcome.
 func (a *application) broadcastEmail(w http.ResponseWriter, r *http.Request) {
-	if a.mailer == nil || a.store == nil {
-		writeJSONError(w, http.StatusServiceUnavailable, "E-mail nie jest skonfigurowany")
+	if a.store == nil {
+		writeJSONError(w, http.StatusServiceUnavailable, "E-mail wymaga bazy Siloscope (DATABASE_PATH)")
 		return
 	}
 	var input struct {
@@ -348,7 +359,12 @@ func (a *application) broadcastEmail(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusBadRequest, "Wpisz temat i wiadomość")
 		return
 	}
-	users, err := a.emailUsers(r.Context())
+	email := a.currentEmail(r.Context())
+	if email.mailer == nil {
+		writeJSONError(w, http.StatusServiceUnavailable, email.note)
+		return
+	}
+	users, _, err := a.recipientUsers(r.Context())
 	if err != nil {
 		log.Printf("broadcast users: %v", err)
 		writeJSONError(w, http.StatusBadGateway, "Nie udało się wczytać użytkowników Silo")
@@ -386,14 +402,14 @@ func (a *application) broadcastEmail(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusInternalServerError, "Nie udało się zapisać wysyłki")
 		return
 	}
-	go a.sendEmails(id, subject, message, recipients)
+	go a.sendEmails(email.mailer, id, subject, message, recipients)
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusAccepted)
 	_ = json.NewEncoder(w).Encode(map[string]any{"id": id})
 }
 
-func (a *application) sendEmails(id int64, subject, message string, recipients []broadcastRecipient) {
+func (a *application) sendEmails(sender *mailer, id int64, subject, message string, recipients []broadcastRecipient) {
 	defer func() {
 		a.broadcast.mu.Lock()
 		a.broadcast.emailing = false
@@ -405,7 +421,7 @@ func (a *application) sendEmails(id int64, subject, message string, recipients [
 			time.Sleep(emailSendInterval)
 		}
 		status, problem := "sent", ""
-		if err := a.mailer.send(recipient.Target, subject, message); err != nil {
+		if err := sender.send(recipient.Target, subject, message); err != nil {
 			status, problem = "failed", err.Error()
 			log.Printf("broadcast email %d to recipient %d: %v", id, index+1, err)
 		}

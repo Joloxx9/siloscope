@@ -14,11 +14,12 @@ import (
 	"time"
 )
 
-// mailer sends plain-text email through an SMTP server. Silo does not expose
-// its own SMTP password, so Siloscope takes its own SMTP_* settings.
+// mailer sends plain-text email through an SMTP server, set either by the
+// SMTP_* settings or by a copy of Silo's own (see email_source.go).
 type mailer struct {
 	host     string
 	port     int
+	security string // tls, starttls or none
 	username string
 	password string
 	from     mail.Address
@@ -41,17 +42,22 @@ func mailerFromEnvironment() (*mailer, error) {
 	if err != nil {
 		return nil, errors.New("SMTP_FROM must be an email address, optionally with a name: Silo <silo@example.com>")
 	}
+	security := "starttls"
+	if port == 465 {
+		security = "tls"
+	}
 	return &mailer{
 		host:     host,
 		port:     port,
+		security: security,
 		username: strings.TrimSpace(os.Getenv("SMTP_USERNAME")),
 		password: os.Getenv("SMTP_PASSWORD"),
 		from:     *from,
 	}, nil
 }
 
-// send delivers one message to one recipient. Port 465 uses implicit TLS;
-// other ports require STARTTLS before authenticating.
+// send delivers one message to one recipient: implicit TLS, STARTTLS before
+// authenticating, or (security none, only from Silo's settings) plain SMTP.
 func (m *mailer) send(to, subject, body string) error {
 	recipient, err := mail.ParseAddress(to)
 	if err != nil {
@@ -61,7 +67,7 @@ func (m *mailer) send(to, subject, body string) error {
 	tlsConfig := &tls.Config{ServerName: m.host, MinVersion: tls.VersionTLS12}
 	dialer := &net.Dialer{Timeout: 15 * time.Second}
 	var conn net.Conn
-	if m.port == 465 {
+	if m.security == "tls" {
 		conn, err = tls.DialWithDialer(dialer, "tcp", address, tlsConfig)
 	} else {
 		conn, err = dialer.Dial("tcp", address)
@@ -76,7 +82,7 @@ func (m *mailer) send(to, subject, body string) error {
 		return fmt.Errorf("SMTP greeting: %w", err)
 	}
 	defer client.Close()
-	if m.port != 465 {
+	if m.security == "starttls" {
 		if ok, _ := client.Extension("STARTTLS"); !ok {
 			return errors.New("SMTP server does not offer STARTTLS")
 		}

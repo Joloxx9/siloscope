@@ -47,6 +47,16 @@ const Broadcast = (() => {
   // Set when the dialog is opened from one session card: only that session is ticked.
   let only = "";
 
+  function emailNote(available) {
+    const email = info.email;
+    const parts = available
+      ? [`Wysyłane z ${email.from} (${email.source === "manual" ? "dane wpisane ręcznie" : "dane z serwera Silo"}), jeden e-mail na użytkownika.`, email.note]
+      : [email.reason || "E-mail jest niedostępny."];
+    if (email.users_from_copy) parts.push("Lista użytkowników pochodzi z ostatniej zapisanej kopii.");
+    if (available && email.sending) parts.push("Inna wysyłka jeszcze trwa.");
+    return parts.filter(Boolean).join(" ");
+  }
+
   function renderRecipients() {
     const screen = kind() === "screen";
     titleLabel.firstChild.textContent = screen ? "Tytuł (opcjonalnie)" : "Temat";
@@ -59,7 +69,7 @@ const Broadcast = (() => {
     const available = screen ? info?.screen.available : info?.email.available;
     note.textContent = !info ? "Ładowanie..."
       : screen ? (available ? (items.length ? "Wiadomość pojawi się w odtwarzaczu każdej zaznaczonej sesji." : "Nikt teraz nie ogląda w Silo.") : "Ten serwer Silo nie potrafi wyświetlać wiadomości w odtwarzaczach.")
-      : (available ? `Wysyłane z ${info.email.from}, jeden e-mail na użytkownika.${info.email.sending ? " Inna wysyłka jeszcze trwa." : ""}` : info.email.reason || "E-mail jest niedostępny.");
+      : emailNote(available);
     recipients.replaceChildren(...items.map(item => {
       const label = node("label", "broadcast-recipient");
       const input = node("input");

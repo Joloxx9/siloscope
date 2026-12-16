@@ -46,8 +46,8 @@ window.ConnectionSettings = (() => {
     let input;
     if (field.kind === "select") {
       input = make("select");
-      for (const option of field.options || []) {
-        const element = make("option", "", option);
+      for (const [index, option] of (field.options || []).entries()) {
+        const element = make("option", "", field.labels?.[index] || option);
         element.value = option;
         input.append(element);
       }
