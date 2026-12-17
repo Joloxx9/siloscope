@@ -1732,6 +1732,16 @@ h2 {
 .stats-segment { min-width: 4px; }
 .stats-legend-figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 14px 0 0; }
 .stats-legend-item { display: grid; gap: 2px; }
+.stats-legend-figures .stats-legend-item { min-width: 0; }
+.stats-legend-figures .stats-swatch { flex: none; }
+.stats-legend-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* On a narrow phone three columns can't fit "Transkodowanie": one row per method instead. */
+@media (max-width: 420px) {
+  .stats-legend-figures { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .stats-legend-figures .stats-legend-item { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px; }
+  .stats-legend-figures .stats-legend-value { grid-row: span 2; font-size: 18px; }
+  .stats-legend-figures .stats-legend-count { padding-left: 16px; }
+}
 .stats-legend-value { font-size: 20px; font-variant-numeric: tabular-nums; }
 .stats-legend-count { color: var(--muted); font-size: 11px; }
 .stats-meters { display: grid; grid-template-columns: minmax(0, max-content) minmax(40px, 1fr) auto; align-items: center; gap: 8px 12px; margin: 0; padding: 0; list-style: none; font-size: 13px; }

@@ -82,8 +82,12 @@ const MonitorStats = (() => {
     return node;
   }
 
+  // The table sits in a visually hidden div rather than being hidden itself:
+  // a table ignores width: 1px, grows to its content and made the page scroll sideways.
   function dataTable(caption, headers, rows) {
-    const table = make("table", "visually-hidden");
+    const holder = make("div", "visually-hidden");
+    const table = make("table");
+    holder.append(table);
     table.append(make("caption", "", caption));
     const head = make("tr");
     for (const header of headers) head.append(make("th", "", header));
@@ -93,7 +97,7 @@ const MonitorStats = (() => {
       for (const cell of row) line.append(make("td", "", String(cell)));
       table.append(line);
     }
-    return table;
+    return holder;
   }
 
   // One chart reading stays pinned after a tap until the next tap outside it.
@@ -355,7 +359,7 @@ const MonitorStats = (() => {
       const swatch = make("span", "stats-swatch");
       swatch.style.background = COLORS[key];
       const label = make("span", "stats-legend-label");
-      label.append(swatch, document.createTextNode(METHOD_LABELS[key]));
+      label.append(swatch, make("span", "stats-legend-text", METHOD_LABELS[key]));
       item.append(label, make("strong", "stats-legend-value", `${percent}%`), make("span", "stats-legend-count", plural(count, "play")));
       legend.append(item);
     }
