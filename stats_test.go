@@ -450,3 +450,61 @@ func TestCatalogPostersComeFromCatalogPages(t *testing.T) {
 		t.Fatalf("posters = %v, want only movie-1 cached locally", posters)
 	}
 }
+
+// One Silo account shared by a household: the users list splits it by
+// profile, and ?profile= narrows a person's page to one profile.
+func TestStatsSplitsAccountByProfile(t *testing.T) {
+	s, err := openStore(filepath.Join(t.TempDir(), "siloscope.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.close()
+	app := &application{store: s}
+	ctx := context.Background()
+	kamil, _ := s.ensureAccount(ctx, accountInfo{Source: "silo", ExternalID: "1", DisplayName: "Kamil"}, time.Time{})
+	start := time.Now().Add(-2 * time.Hour)
+	add := func(key, profile string, minutes float64) {
+		fields := playFields{}
+		fields.set("status", "stopped")
+		fields.set("account_id", kamil)
+		fields.set("profile_id", profile)
+		fields.set("profile_name", profile)
+		fields.set("media_type", "movie")
+		fields.set("title", "Film "+key)
+		fields.set("started_at", start)
+		fields.set("ended_at", start.Add(time.Duration(minutes)*time.Minute))
+		fields.set("played_s", minutes*60)
+		if _, _, err := s.upsertPlay(ctx, "silo", key, fields); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add("a", "Ania", 30)
+	add("b", "Ania", 20)
+	add("c", "Kuba", 10)
+
+	recorder := httptest.NewRecorder()
+	app.usersJSON(recorder, httptest.NewRequest("GET", "/api/stats/users?range=all", nil))
+	var users []userSummary
+	if err := json.NewDecoder(recorder.Body).Decode(&users); err != nil {
+		t.Fatal(err)
+	}
+	if len(users) != 1 || users[0].Plays != 3 || len(users[0].Profiles) != 2 ||
+		users[0].Profiles[0].Name != "Ania" || users[0].Profiles[0].Plays != 2 || users[0].Profiles[0].WatchSeconds != 3000 ||
+		users[0].Profiles[1].Name != "Kuba" || users[0].Profiles[1].Plays != 1 {
+		t.Fatalf("users = %+v, want Kamil split into Ania (2 plays, 50m) and Kuba (1)", users)
+	}
+
+	recorder = httptest.NewRecorder()
+	person := users[0].PersonID
+	app.statsJSON(recorder, httptest.NewRequest("GET", "/api/stats?range=all&profile=Kuba&person="+jsonInt(person), nil))
+	var payload statsPayload
+	if err := json.NewDecoder(recorder.Body).Decode(&payload); err != nil {
+		t.Fatal(err)
+	}
+	if payload.Totals.Plays != 1 || payload.Person == nil || strings.Join(payload.Person.Profiles, ",") != "Ania,Kuba" {
+		t.Fatalf("Kuba's page: totals %+v, person %+v", payload.Totals, payload.Person)
+	}
+	if len(payload.Recent) != 1 || payload.Recent[0].Profile != "Kuba" {
+		t.Fatalf("recent = %+v, want Kuba's one play", payload.Recent)
+	}
+}

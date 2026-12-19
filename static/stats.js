@@ -19,7 +19,7 @@ const MonitorStats = (() => {
   const WEEKDAYS = ["pon", "wt", "śr", "czw", "pt", "sob", "nd"];
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 
-  const state = { renaming: false, renameDraft: "", renameError: "", renameSaving: false, people: [], notice: "", view: "overview", range: "7d", source: "all", person: null, title: null, titleFrom: null, titleData: null, data: null, users: null, libraries: null, sort: "plays", query: "", loading: false, error: "" };
+  const state = { renaming: false, renameDraft: "", renameError: "", renameSaving: false, people: [], notice: "", view: "overview", range: "7d", source: "all", person: null, profile: "", title: null, titleFrom: null, titleData: null, data: null, users: null, libraries: null, sort: "plays", query: "", loading: false, error: "" };
   let request = 0;
 
   function make(tag, className, text) {
@@ -549,7 +549,8 @@ const MonitorStats = (() => {
       copy.append(titleName(play.title, play.title_key, "strong"));
       if (play.subtitle) copy.append(make("span", "", play.subtitle));
       const when = new Date(play.started_at).toLocaleString("pl-PL", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
-      copy.append(make("span", "stats-muted", [showPerson ? play.person : "", play.platform, when].filter(Boolean).join(" · ")));
+      const who = showPerson ? withProfile(play.person, play.profile) : (showPerson === null && play.profile ? `profil ${play.profile}` : "");
+      copy.append(make("span", "stats-muted", [who, play.platform, when].filter(Boolean).join(" · ")));
       const meta = make("span", "stats-recent-meta");
       meta.append(make("span", "stats-chip", play.active ? "Ogląda" : play.watched ? "Obejrzane" : play.percent_complete != null ? `${Math.round(play.percent_complete)}%` : duration(play.watch_seconds)));
       if (play.method) meta.append(make("span", `stats-chip method-${play.method}`, METHOD_LABELS[play.method] || play.method));
@@ -558,6 +559,18 @@ const MonitorStats = (() => {
     }
     node.append(list);
     return node;
+  }
+
+  // withProfile names the Silo profile beside the account, as Aktywność does.
+  function withProfile(person, profile) {
+    return profile && profile.toLowerCase() !== (person || "").toLowerCase() ? `${person} (${profile})` : person;
+  }
+
+  // namedProfiles is a breakdown worth showing: several profiles, or one
+  // named differently from the person.
+  function namedProfiles(name, profiles) {
+    const list = profiles || [];
+    return list.length > 1 || (list[0] && list[0].name.toLowerCase() !== (name || "").toLowerCase()) ? list : [];
   }
 
   function overTimeCards(data, includeConcurrency) {
@@ -625,9 +638,15 @@ const MonitorStats = (() => {
       const options = [["", "Wszyscy użytkownicy"], ...people.map(person => [String(person.id), person.display_name])];
       if (state.person && !people.some(person => person.id === state.person)) options.push([String(state.person), state.data?.person?.display_name || "Wybrany użytkownik"]);
       bar.append(group("Użytkownik", options, state.person ? String(state.person) : "", value => {
-        if (!value) { stopRenaming(); state.person = null; state.view = "overview"; load(); }
+        if (!value) { stopRenaming(); state.person = null; state.profile = ""; state.view = "overview"; load(); }
         else openPerson(Number(value));
       }));
+    }
+    const profiles = state.person ? state.data?.person?.profiles || [] : [];
+    if (profiles.length > 1 || (state.profile && profiles.length)) {
+      const options = [["", "Wszystkie profile"], ...profiles.map(name => [name, `Profil: ${name}`])];
+      if (state.profile && !profiles.includes(state.profile)) options.push([state.profile, `Profil: ${state.profile}`]);
+      bar.append(group("Profil", options, state.profile, value => { state.profile = value; load(); }));
     }
     if (!state.person && !state.title) {
       bar.append(group("Widok", [["overview", "Przegląd"], ["users", "Użytkownicy"], ["libraries", "Biblioteki"]], state.view, value => { state.view = value; load(); }));
@@ -654,10 +673,11 @@ const MonitorStats = (() => {
     }
   }
 
-  function openPerson(id) {
+  function openPerson(id, profile = "") {
     stopRenaming();
     state.title = null;
     state.person = id;
+    state.profile = profile;
     state.notice = "";
     load();
     document.querySelector(".page-shell")?.scrollTo(0, 0);
@@ -759,7 +779,7 @@ const MonitorStats = (() => {
       topList("Najczęściej oglądane seriale", data.top_shows, "plays", "Odtworzenia", openTitleItem),
       topList("Najpopularniejsze seriale", data.popular_shows, "users", "Użytkownicy", openTitleItem),
       topList("Najbardziej aktywni użytkownicy", (data.top_users || []).map(user => ({ ...user, title: user.name })), "plays", "Odtworzenia", user => openPerson(user.person_id), false,
-        user => (user.profiles || []).length > 1 || ((user.profiles || [])[0] && user.profiles[0].name !== user.name) ? user.profiles : []),
+        user => namedProfiles(user.name, user.profiles)),
       recentList("Ostatnio oglądane", data.recent, true),
     );
     return content;
@@ -897,6 +917,22 @@ const MonitorStats = (() => {
         figures.append(make("strong", "", plural(user.plays, "play")), make("span", "stats-muted", duration(user.watch_seconds)), make("span", "stats-muted", relative(user.last_active)));
         button.append(avatar, copy, figures);
         row.append(button);
+        const profiles = namedProfiles(user.name, user.profiles);
+        if (profiles.length) {
+          const sub = make("ul", "stats-user-profiles");
+          sub.setAttribute("aria-label", `Profile: ${user.name}`);
+          for (const profile of profiles) {
+            const item = make("li");
+            const open = make("button", "stats-user-profile");
+            open.type = "button";
+            open.addEventListener("click", () => openPerson(user.person_id, profile.name));
+            open.append(make("span", "stats-user-profile-name", profile.name),
+              make("span", "stats-muted", `${plural(profile.plays, "play")} · ${duration(profile.watch_seconds)}`));
+            item.append(open);
+            sub.append(item);
+          }
+          row.append(sub);
+        }
         list.append(row);
       }
       if (!sorted.length) list.append(make("li", "stats-empty", "Brak pasujących użytkowników"));
@@ -916,7 +952,7 @@ const MonitorStats = (() => {
     back.setAttribute("aria-label", "Wróć do użytkowników");
     back.title = "Wróć do użytkowników";
     back.append(make("span", "ui-icon icon-back"));
-    back.addEventListener("click", () => { stopRenaming(); state.person = null; state.view = "users"; load(); });
+    back.addEventListener("click", () => { stopRenaming(); state.person = null; state.profile = ""; state.view = "users"; load(); });
     if (state.renaming) {
       header.classList.add("renaming");
       header.append(back, renameForm(person));
@@ -1121,8 +1157,25 @@ const MonitorStats = (() => {
       }
       addresses.append(list);
     } else addresses.append(make("p", "stats-empty", "Brak adresów w tym okresie"));
+    const breakdown = state.profile ? [] : namedProfiles(person.name, data.top_users?.[0]?.profiles);
+    const profileCard = card("Profile");
+    if (breakdown.length) {
+      const list = make("ul", "stats-accounts");
+      for (const profile of breakdown) {
+        const row = make("li");
+        const open = make("button", "stats-user-profile");
+        open.type = "button";
+        open.addEventListener("click", () => { state.profile = profile.name; load(); });
+        open.append(make("span", "stats-user-profile-name", profile.name),
+          make("span", "stats-muted", `${plural(profile.plays, "play")} · ${duration(profile.watch_seconds)}`));
+        row.append(open);
+        list.append(row);
+      }
+      profileCard.append(list);
+    }
     return [
       statTiles(data.totals, false),
+      ...(breakdown.length ? [profileCard] : []),
       accounts,
       ...overTimeCards(data, false),
       ...qualityCards(data.quality, false),
@@ -1131,7 +1184,7 @@ const MonitorStats = (() => {
       topList("Najczęściej oglądane filmy", data.top_movies, "plays", "Odtworzenia", openTitleItem),
       devices,
       addresses,
-      recentList("Ostatnie odtworzenia", data.recent, false),
+      recentList("Ostatnie odtworzenia", data.recent, state.profile || (person.profiles || []).length < 2 ? false : null),
     ];
   }
 
@@ -1187,6 +1240,7 @@ const MonitorStats = (() => {
         state.users = users;
       } else {
         if (state.person) params.set("person", state.person);
+        if (state.person && state.profile) params.set("profile", state.profile);
         const [response, people] = await Promise.all([
           fetch(`/api/stats?${params}`, { cache: "no-store", signal: AbortSignal.timeout(20000) }),
           state.person ? fetch("/api/people", { cache: "no-store", signal: AbortSignal.timeout(20000) }).then(reply => reply.ok ? reply.json() : []) : Promise.resolve(state.people),

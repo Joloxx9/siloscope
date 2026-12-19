@@ -111,6 +111,11 @@ func (app *application) loadStatsPlays(request *http.Request, r statsRange, sour
 	if personID > 0 {
 		conditions = append(conditions, "a.person_id = ?")
 		args = append(args, personID)
+		// On a person's page, ?profile= narrows to one Silo profile.
+		if profile := strings.TrimSpace(request.URL.Query().Get("profile")); profile != "" {
+			conditions = append(conditions, "p.profile_name = ?")
+			args = append(args, profile)
+		}
 	}
 	rows, err := app.store.db.QueryContext(request.Context(), `SELECT p.id, COALESCE(p.group_id, p.id), p.source,
 			COALESCE(a.person_id, 0), COALESCE(pe.display_name, ''), COALESCE(p.profile_name, ''), COALESCE(p.media_type, ''),
@@ -242,6 +247,7 @@ type recentPlay struct {
 	Subtitle     string   `json:"subtitle,omitempty"`
 	Poster       string   `json:"poster_url,omitempty"`
 	Person       string   `json:"person,omitempty"`
+	Profile      string   `json:"profile,omitempty"`
 	Platform     string   `json:"platform,omitempty"`
 	Method       string   `json:"method,omitempty"`
 	StartedAt    int64    `json:"started_at"`
@@ -255,6 +261,9 @@ type personDetail struct {
 	ID       int64         `json:"id"`
 	Name     string        `json:"name"`
 	Accounts []accountView `json:"accounts"`
+	// Profiles names every Silo profile this person has ever watched from,
+	// for the profile filter; the range's breakdown is in top_users.
+	Profiles []string `json:"profiles"`
 }
 
 type deviceSummary struct {
@@ -456,15 +465,7 @@ func (app *application) buildStats(request *http.Request, personID int64) (stats
 	payload.TopShows = rankTitles(shows, false, 5)
 	payload.PopShows = rankTitles(shows, true, 5)
 	for _, person := range persons {
-		for _, profile := range person.profiles {
-			person.Profiles = append(person.Profiles, *profile)
-		}
-		sort.Slice(person.Profiles, func(i, j int) bool {
-			if person.Profiles[i].Plays != person.Profiles[j].Plays {
-				return person.Profiles[i].Plays > person.Profiles[j].Plays
-			}
-			return person.Profiles[i].Name < person.Profiles[j].Name
-		})
+		person.Profiles = sortedProfiles(person.profiles)
 		payload.TopUsers = append(payload.TopUsers, *person)
 	}
 	sort.Slice(payload.TopUsers, func(i, j int) bool { return payload.TopUsers[i].Plays > payload.TopUsers[j].Plays })
@@ -533,6 +534,21 @@ func playsOverTime(plays []statsPlay, r statsRange, from *time.Time) []statsBuck
 	return series
 }
 
+// sortedProfiles orders a profile breakdown by plays, then name.
+func sortedProfiles(profiles map[string]*rankedProfile) []rankedProfile {
+	list := make([]rankedProfile, 0, len(profiles))
+	for _, profile := range profiles {
+		list = append(list, *profile)
+	}
+	sort.Slice(list, func(i, j int) bool {
+		if list[i].Plays != list[j].Plays {
+			return list[i].Plays > list[j].Plays
+		}
+		return list[i].Name < list[j].Name
+	})
+	return list
+}
+
 // recentPlays lists the latest plays, newest first, one per resume group.
 func recentPlays(plays []statsPlay, limit int) []recentPlay {
 	var recent []recentPlay
@@ -545,7 +561,7 @@ func recentPlays(plays []statsPlay, limit int) []recentPlay {
 		seenGroups[play.group] = true
 		key, _, _ := titleKey(play)
 		entry := recentPlay{ID: play.id, Source: play.source, Title: firstNonEmpty(play.seriesTitle, play.title), TitleKey: key, Poster: play.poster,
-			Person: play.personName, Platform: firstNonEmpty(play.platform, play.client), Method: play.method,
+			Person: play.personName, Profile: play.profile, Platform: firstNonEmpty(play.platform, play.client), Method: play.method,
 			StartedAt: play.started, WatchSeconds: play.watchSeconds, Watched: play.watched, Active: play.status == "active"}
 		if play.seriesTitle != "" {
 			entry.Subtitle = strings.TrimSpace(strings.Trim(episodeLabel(play)+" · "+play.episodeTitle, " ·"))
@@ -650,13 +666,26 @@ func (app *application) statsJSON(writer http.ResponseWriter, request *http.Requ
 		if err == nil {
 			for _, person := range people {
 				if person.ID == personID {
-					payload.Person = &personDetail{ID: person.ID, Name: person.DisplayName, Accounts: person.Accounts}
+					payload.Person = &personDetail{ID: person.ID, Name: person.DisplayName, Accounts: person.Accounts, Profiles: []string{}}
 				}
 			}
 		}
 		if payload.Person == nil {
 			writeJSONError(writer, http.StatusNotFound, "Nie znaleziono osoby")
 			return
+		}
+		rows, err := app.store.db.QueryContext(request.Context(), `SELECT DISTINCT p.profile_name FROM plays p
+			JOIN accounts a ON a.id = p.account_id
+			WHERE a.person_id = ? AND p.profile_name IS NOT NULL AND TRIM(p.profile_name) <> ''
+			ORDER BY p.profile_name COLLATE NOCASE`, personID)
+		if err == nil {
+			for rows.Next() {
+				var name string
+				if rows.Scan(&name) == nil {
+					payload.Person.Profiles = append(payload.Person.Profiles, name)
+				}
+			}
+			rows.Close()
 		}
 	}
 	_ = json.NewEncoder(writer).Encode(payload)
@@ -672,6 +701,10 @@ type userSummary struct {
 	Devices      int      `json:"devices"`
 	LastPlay     int64    `json:"last_play,omitempty"`
 	LastActive   int64    `json:"last_active,omitempty"`
+	// Profiles splits the figures by Silo profile; empty when the person
+	// watched from no named profile in range.
+	Profiles []rankedProfile `json:"profiles"`
+	profiles map[string]*rankedProfile
 }
 
 // usersJSON lists every person with their figures for the range. People
@@ -729,12 +762,27 @@ func (app *application) usersJSON(writer http.ResponseWriter, request *http.Requ
 		if groups[play.personID] == nil {
 			groups[play.personID], titles[play.personID], devices[play.personID] = map[int64]bool{}, map[string]bool{}, map[string]bool{}
 		}
-		groups[play.personID][play.group] = true
 		if key, _, _ := titleKey(play); key != "" {
 			titles[play.personID][key] = true
 		}
 		if device := firstNonEmpty(play.device, play.client); device != "" {
 			devices[play.personID][play.source+"|"+strings.ToLower(device)] = true
+		}
+		newGroup := !groups[play.personID][play.group]
+		groups[play.personID][play.group] = true
+		if play.profile != "" {
+			if summary.profiles == nil {
+				summary.profiles = map[string]*rankedProfile{}
+			}
+			profile := summary.profiles[play.profile]
+			if profile == nil {
+				profile = &rankedProfile{Name: play.profile}
+				summary.profiles[play.profile] = profile
+			}
+			if newGroup {
+				profile.Plays++
+			}
+			profile.WatchSeconds += play.watchSeconds
 		}
 		summary.WatchSeconds += play.watchSeconds
 		summary.LastPlay = max(summary.LastPlay, play.started)
@@ -744,6 +792,7 @@ func (app *application) usersJSON(writer http.ResponseWriter, request *http.Requ
 		summary.Plays = len(groups[id])
 		summary.Titles = len(titles[id])
 		summary.Devices = len(devices[id])
+		summary.Profiles = sortedProfiles(summary.profiles)
 	}
 	sort.Slice(list, func(i, j int) bool {
 		if list[i].Plays != list[j].Plays {
