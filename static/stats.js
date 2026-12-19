@@ -1065,7 +1065,10 @@ const MonitorStats = (() => {
       accountList.append(row);
     }
     accounts.append(accountList);
-    const candidates = state.people
+    // Linking only matters when one human can have accounts in several sources
+    // (Silo and Plex); with a single source every account is its own person.
+    const sources = new Set(state.people.concat(person).flatMap(other => other.accounts.map(account => account.source)));
+    const candidates = sources.size < 2 ? [] : state.people
       .filter(other => other.id !== person.id)
       .flatMap(other => other.accounts.map(account => ({ person: other, account })))
       .sort((a, b) => a.person.display_name.localeCompare(b.person.display_name));
