@@ -1734,9 +1734,11 @@ h2 {
 .stats-legend-item { display: grid; gap: 2px; }
 .stats-legend-figures .stats-legend-item { min-width: 0; }
 .stats-legend-figures .stats-swatch { flex: none; }
+/* A label must shrink to its column, or long names spill into the next one. */
+.stats-legend-figures .stats-legend-label { display: flex; min-width: 0; }
 .stats-legend-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* On a narrow phone three columns can't fit "Transkodowanie": one row per method instead. */
-@media (max-width: 420px) {
+/* On a phone three columns can't fit "Odtwarzanie bezpośrednie": one row per method instead. */
+@media (max-width: 520px) {
   .stats-legend-figures { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .stats-legend-figures .stats-legend-item { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px; }
   .stats-legend-figures .stats-legend-value { grid-row: span 2; font-size: 18px; }
