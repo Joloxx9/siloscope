@@ -97,7 +97,7 @@ const Subtitles = (() => {
       active && job.progress_message,
       job.model || job.engine,
       job.requested_by && `zlecił ${job.requested_by}`,
-      ago(active ? job.created_at : job.updated_at),
+      !active && ago(job.updated_at),
     ].filter(Boolean);
     item.append(node("p", "metric-detail job-meta", meta.join(" · ")));
     if (job.status === "failed" && (job.error_detail || job.error_message)) {
@@ -166,7 +166,7 @@ const Subtitles = (() => {
     badge.hidden = activeJobs === 0;
 
     const stats = node("div", "subtitle-stats");
-    stats.append(...[countsLine("Ostatnie 24 godziny", data.last_24h), countsLine("Ostatnie 7 dni", data.last_7d), countsLine("Od początku", data.all_time)].filter(Boolean));
+    stats.append(...[countsLine("Ostatnie 24 godziny", data.last_24h), countsLine("Ostatnie 7 dni", data.last_7d), countsLine("Ostatnie 30 dni", data.last_30d)].filter(Boolean));
     const languages = (data.languages || []).filter(entry => entry.count > 0);
     if (languages.length) {
       const chips = node("p", "subtitle-languages metric-detail");

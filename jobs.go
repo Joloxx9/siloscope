@@ -12,7 +12,6 @@ import (
 // own server activity popover.
 const (
 	jobsTasksPath        = "/api/v2/admin/tasks?include_hidden=true"
-	jobsSubtitleAIPath   = "/api/v2/admin/subtitles/ai/jobs"
 	jobsPreparationsPath = "/api/v2/admin/downloads/preparations?limit=200"
 )
 
@@ -50,14 +49,20 @@ func (a *application) jobsJSON(w http.ResponseWriter, r *http.Request) {
 	}()
 	go func() {
 		defer wg.Done()
-		response.SubtitleAI = a.jobsSection(r.Context(), "jobs-subtitle-ai", jobsSubtitleAIPath, func(body []byte) (jobsSection, bool) {
-			var payload struct {
-				Active []json.RawMessage `json:"active"`
-			}
-			if json.Unmarshal(body, &payload) != nil || payload.Active == nil {
+		response.SubtitleAI = a.jobsSection(r.Context(), "jobs-subtitle-ai", subtitleJobsPath, func(body []byte) (jobsSection, bool) {
+			jobs, ok := decodeActiveSubtitleJobs(body)
+			if !ok {
 				return jobsSection{}, false
 			}
-			return jobsSection{Items: payload.Active}, true
+			items := make([]json.RawMessage, 0, len(jobs))
+			for _, job := range jobs {
+				raw, err := json.Marshal(job)
+				if err != nil {
+					return jobsSection{}, false
+				}
+				items = append(items, raw)
+			}
+			return jobsSection{Items: items}, true
 		})
 	}()
 	go func() {
