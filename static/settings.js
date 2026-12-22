@@ -109,7 +109,7 @@
       const order = makeSection("Dolna nawigacja");
       const visibleOrder = preferences.navOrder.filter(key => document.querySelector(`[data-tab="${key}"]`));
       visibleOrder.forEach((key, index) => {
-        const label = ({ system: "System", playing: "Odtwarzanie", stats: "Statystyki", tasks: "Zadania", subtitles: "Napisy", infrastructure: "Węzły", settings: "Ustawienia", library: "Biblioteka" })[key];
+        const label = ({ system: "System", playing: "Odtwarzanie", stats: "Statystyki", tasks: "Zadania", subtitles: "Napisy", requests: "Prośby", infrastructure: "Węzły", settings: "Ustawienia", library: "Biblioteka" })[key];
         const hidden = preferences.navHidden.includes(key);
         const row = make("div", hidden ? "settings-order-row is-hidden" : "settings-order-row");
         row.append(make("span", "", label));

@@ -98,6 +98,7 @@ type application struct {
 	history       resourceHistory
 	store         *store
 	libraryUsage  libraryUsageCache
+	requestUsers  requestUserNames
 	posters       *posterCache
 	siloPacer     *requestPacer
 	auth          *authService
@@ -404,6 +405,16 @@ func (a *application) routes() http.Handler {
 	mux.HandleFunc("POST /api/subtitles/ai/{id}/cancel", a.cancelSubtitleAIJob)
 	mux.HandleFunc("GET /api/subtitles/{id}/download", a.downloadSubtitle)
 	mux.HandleFunc("DELETE /api/subtitles/{id}", a.deleteSubtitle)
+	mux.HandleFunc("GET /api/requests", a.requestsJSON)
+	mux.HandleFunc("GET /api/requests/summary", a.requestsSummaryJSON)
+	mux.HandleFunc("GET /api/requests/settings", a.requestSettingsJSON)
+	mux.HandleFunc("PUT /api/requests/settings", a.requestSettingsJSON)
+	mux.HandleFunc("GET /api/requests/users", a.requestUsersJSON)
+	mux.HandleFunc("GET /api/requests/users/{user}/limit", a.requestUserLimitJSON)
+	mux.HandleFunc("PUT /api/requests/users/{user}/limit", a.requestUserLimitJSON)
+	mux.HandleFunc("GET /api/requests/{id}/events", a.requestEventsJSON)
+	mux.HandleFunc("GET /api/requests/{id}/poster", a.requestPoster)
+	mux.HandleFunc("POST /api/requests/{id}/{action}", a.requestAction)
 	mux.HandleFunc("GET /api/trickplay", a.trickplayJSON)
 	mux.HandleFunc("POST /api/trickplay/scan", a.startTrickplayScan)
 	mux.HandleFunc("POST /api/trickplay/items/{id}/regenerate", a.regenerateTrickplay)
