@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"sort"
@@ -321,7 +322,25 @@ func openStore(path string) (*store, error) {
 		db.Close()
 		return nil, err
 	}
+	restrictDatabaseFiles(path)
 	return s, nil
+}
+
+// restrictDatabaseFiles makes the database readable by Siloscope's own user
+// only. It holds API keys (Silo, Unraid, Sonarr, Radarr), the SMTP password
+// and sign-in data, and SQLite creates files with the default 0644, which
+// lets anything else that can see the data folder read them. SQLite gives
+// the -wal and -shm files the main file's mode, so later ones follow.
+func restrictDatabaseFiles(path string) {
+	for _, name := range []string{path, path + "-wal", path + "-shm"} {
+		info, err := os.Stat(name)
+		if err != nil || info.Mode().Perm()&0o077 == 0 {
+			continue
+		}
+		if err := os.Chmod(name, 0o600); err != nil {
+			log.Printf("could not restrict %s to its owner: %v", name, err)
+		}
+	}
 }
 
 func (s *store) migrate() error {
