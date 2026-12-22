@@ -28,13 +28,13 @@
     if (text != null) element.textContent = text;
     return element;
   }
-  const when = value => new Date(value).toLocaleString("pl-PL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const when = value => new Date(value).toLocaleString((globalThis.I18N_LOCALE || "pl-PL"), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   function size(bytes) {
     if (!Number.isFinite(bytes) || bytes <= 0) return "";
     const units = ["B", "KB", "MB", "GB"];
     let index = 0;
     while (bytes >= 1024 && index < units.length - 1) { bytes /= 1024; index++; }
-    return `${bytes.toLocaleString("pl-PL", { maximumFractionDigits: index ? 1 : 0 })} ${units[index]}`;
+    return `${bytes.toLocaleString((globalThis.I18N_LOCALE || "pl-PL"), { maximumFractionDigits: index ? 1 : 0 })} ${units[index]}`;
   }
 
   async function loadUsers() {

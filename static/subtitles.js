@@ -41,7 +41,7 @@ const Subtitles = (() => {
     if (minutes < 60) return `${minutes} min temu`;
     const hours = Math.floor(minutes / 60);
     if (hours < 48) return `${hours} godz. temu`;
-    return new Intl.DateTimeFormat("pl-PL", { dateStyle: "medium" }).format(at);
+    return new Intl.DateTimeFormat((globalThis.I18N_LOCALE || "pl-PL"), { dateStyle: "medium" }).format(at);
   }
 
   function episodeLabel(season, episode) {

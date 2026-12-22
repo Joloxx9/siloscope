@@ -42,7 +42,7 @@ const MonitorStats = (() => {
 
   function plural(count, word) {
     const forms = PLURALS[word];
-    return forms ? `${Number(count).toLocaleString("pl-PL")} ${PL.form(count, forms)}` : `${Number(count).toLocaleString("pl-PL")} ${word}`;
+    return forms ? `${Number(count).toLocaleString((globalThis.I18N_LOCALE || "pl-PL"))} ${PL.form(count, forms)}` : `${Number(count).toLocaleString((globalThis.I18N_LOCALE || "pl-PL"))} ${word}`;
   }
 
   function duration(seconds) {
@@ -59,13 +59,13 @@ const MonitorStats = (() => {
 
   function bucketLabel(iso, bucket, long = false) {
     const date = new Date(iso);
-    if (bucket === "month") return date.toLocaleDateString("pl-PL", { month: "short", year: long ? "numeric" : "2-digit" });
-    if (bucket === "week" && long) return `Tydzień od ${date.toLocaleDateString("pl-PL", { day: "numeric", month: "short" })}`;
-    return date.toLocaleDateString("pl-PL", long ? { weekday: "short", day: "numeric", month: "short" } : { day: "numeric", month: "short" });
+    if (bucket === "month") return date.toLocaleDateString((globalThis.I18N_LOCALE || "pl-PL"), { month: "short", year: long ? "numeric" : "2-digit" });
+    if (bucket === "week" && long) return `Tydzień od ${date.toLocaleDateString((globalThis.I18N_LOCALE || "pl-PL"), { day: "numeric", month: "short" })}`;
+    return date.toLocaleDateString((globalThis.I18N_LOCALE || "pl-PL"), long ? { weekday: "short", day: "numeric", month: "short" } : { day: "numeric", month: "short" });
   }
 
   function hourLabel(hour) {
-    return new Date(2000, 0, 1, hour).toLocaleTimeString("pl-PL", { hour: "numeric" });
+    return new Date(2000, 0, 1, hour).toLocaleTimeString((globalThis.I18N_LOCALE || "pl-PL"), { hour: "numeric" });
   }
 
   function niceMax(value) {
@@ -263,7 +263,7 @@ const MonitorStats = (() => {
     const gridWidth = left + 24 * cell + 23 * gap;
     const height = 7 * cell + 6 * gap + bottom;
     const max = Math.max(0, ...grid.flat());
-    const dayName = index => new Date(2024, 0, 1 + index).toLocaleDateString("pl-PL", { weekday: "long" });
+    const dayName = index => new Date(2024, 0, 1 + index).toLocaleDateString((globalThis.I18N_LOCALE || "pl-PL"), { weekday: "long" });
     const chart = svg("svg", { viewBox: `0 0 ${gridWidth} ${height}`, width: gridWidth, height, role: "img", class: "stats-heatmap" });
     let busiest = [0, 0];
     grid.forEach((row, day) => row.forEach((value, hour) => { if (value > grid[busiest[0]][busiest[1]]) busiest = [day, hour]; }));
@@ -321,10 +321,10 @@ const MonitorStats = (() => {
 
   function statTiles(totals, includeUsers) {
     const grid = make("div", "stats-tiles");
-    const tiles = [["Odtworzenia", totals.plays.toLocaleString("pl-PL")], ["Czas oglądania", duration(totals.watch_seconds)]];
-    if (includeUsers) tiles.push(["Użytkownicy", totals.users.toLocaleString("pl-PL")]);
-    tiles.push(["Tytuły", totals.titles.toLocaleString("pl-PL")]);
-    if (!includeUsers) tiles.push(["Urządzenia", totals.devices.toLocaleString("pl-PL")]);
+    const tiles = [["Odtworzenia", totals.plays.toLocaleString((globalThis.I18N_LOCALE || "pl-PL"))], ["Czas oglądania", duration(totals.watch_seconds)]];
+    if (includeUsers) tiles.push(["Użytkownicy", totals.users.toLocaleString((globalThis.I18N_LOCALE || "pl-PL"))]);
+    tiles.push(["Tytuły", totals.titles.toLocaleString((globalThis.I18N_LOCALE || "pl-PL"))]);
+    if (!includeUsers) tiles.push(["Urządzenia", totals.devices.toLocaleString((globalThis.I18N_LOCALE || "pl-PL"))]);
     for (const [label, value] of tiles) {
       const tile = make("div", "stats-tile");
       tile.append(make("strong", "stats-tile-value", value), make("span", "stats-tile-label", label));
@@ -449,7 +449,7 @@ const MonitorStats = (() => {
       }
       bandwidth.append(legend, lineChart(series.map(([label, color, value]) => ({ label, color, value })), quality.bandwidth, state.data?.bucket || "day", value => mbps(value * 1000)));
       const peak = quality.peak_bandwidth;
-      if (peak) bandwidth.append(make("p", "stats-muted stats-peak", `Szczyt ${mbps(peak.kbps)}, ${new Date(peak.at).toLocaleString("pl-PL", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}`));
+      if (peak) bandwidth.append(make("p", "stats-muted stats-peak", `Szczyt ${mbps(peak.kbps)}, ${new Date(peak.at).toLocaleString((globalThis.I18N_LOCALE || "pl-PL"), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}`));
       cards.push(bandwidth);
     }
     return cards;
@@ -548,7 +548,7 @@ const MonitorStats = (() => {
       const copy = make("span", "stats-recent-copy");
       copy.append(titleName(play.title, play.title_key, "strong"));
       if (play.subtitle) copy.append(make("span", "", play.subtitle));
-      const when = new Date(play.started_at).toLocaleString("pl-PL", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+      const when = new Date(play.started_at).toLocaleString((globalThis.I18N_LOCALE || "pl-PL"), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
       const who = showPerson ? withProfile(play.person, play.profile) : (showPerson === null && play.profile ? `profil ${play.profile}` : "");
       copy.append(make("span", "stats-muted", [who, play.platform, when].filter(Boolean).join(" · ")));
       const meta = make("span", "stats-recent-meta");
@@ -594,7 +594,7 @@ const MonitorStats = (() => {
         item.append(swatch, document.createTextNode(label));
         legend.append(item);
       }
-      const peak = data.peak?.streams ? make("p", "stats-muted stats-peak", `Szczyt: ${data.peak.streams} strumieni${data.peak.at ? `, ${new Date(data.peak.at).toLocaleString("pl-PL", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}` : ""} · szczyt transkodowań: ${data.peak.transcodes}`) : null;
+      const peak = data.peak?.streams ? make("p", "stats-muted stats-peak", `Szczyt: ${data.peak.streams} strumieni${data.peak.at ? `, ${new Date(data.peak.at).toLocaleString((globalThis.I18N_LOCALE || "pl-PL"), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}` : ""} · szczyt transkodowań: ${data.peak.transcodes}`) : null;
       concurrent.append(legend, lineChart([
         { label: "Strumienie", color: COLORS.series, value: point => point.streams },
         { label: "Transkodowania", color: COLORS.transcode, value: point => point.transcodes },
@@ -737,7 +737,7 @@ const MonitorStats = (() => {
 
   function renderTitle(data) {
     const tiles = make("div", "stats-tiles");
-    for (const [label, value] of [["Odtworzenia", data.totals.plays.toLocaleString("pl-PL")], ["Czas oglądania", duration(data.totals.watch_seconds)], ["Widzowie", data.totals.viewers.toLocaleString("pl-PL")], ["Powtórki", data.totals.rewatches.toLocaleString("pl-PL")]]) {
+    for (const [label, value] of [["Odtworzenia", data.totals.plays.toLocaleString((globalThis.I18N_LOCALE || "pl-PL"))], ["Czas oglądania", duration(data.totals.watch_seconds)], ["Widzowie", data.totals.viewers.toLocaleString((globalThis.I18N_LOCALE || "pl-PL"))], ["Powtórki", data.totals.rewatches.toLocaleString((globalThis.I18N_LOCALE || "pl-PL"))]]) {
       const tile = make("div", "stats-tile");
       tile.append(make("strong", "stats-tile-value", value), make("span", "stats-tile-label", label));
       tiles.append(tile);
@@ -803,7 +803,7 @@ const MonitorStats = (() => {
         body.type = "button";
         body.addEventListener("click", () => openTitle(title.key, "all"));
       }
-      const when = new Date(title.added_at).toLocaleDateString("pl-PL", { day: "numeric", month: "short" });
+      const when = new Date(title.added_at).toLocaleDateString((globalThis.I18N_LOCALE || "pl-PL"), { day: "numeric", month: "short" });
       body.append(poster(title.poster_url, "stats-poster"), make("strong", "", title.title), make("span", "stats-muted", title.subtitle || when));
       if (title.subtitle) body.append(make("span", "stats-muted", when));
       item.append(body);
@@ -818,14 +818,14 @@ const MonitorStats = (() => {
     const tv = library.episodes > 0 || library.type === "tv" || library.type === "series" || library.type === "shows";
     const figures = make("dl", "stats-figures");
     const rows = [
-      [tv ? "Seriale" : "Filmy", library.titles.toLocaleString("pl-PL")],
-      ...(tv ? [["Odcinki", library.episodes.toLocaleString("pl-PL")]] : []),
+      [tv ? "Seriale" : "Filmy", library.titles.toLocaleString((globalThis.I18N_LOCALE || "pl-PL"))],
+      ...(tv ? [["Odcinki", library.episodes.toLocaleString((globalThis.I18N_LOCALE || "pl-PL"))]] : []),
       ["Rozmiar", size(library.bytes)],
       ["Dodane", tv ? plural(library.added_episodes, "episode") : plural(library.added_titles, tv ? "show" : "movie")],
-      ["Odtworzenia", library.plays.toLocaleString("pl-PL")],
+      ["Odtworzenia", library.plays.toLocaleString((globalThis.I18N_LOCALE || "pl-PL"))],
       ["Czas oglądania", duration(library.watch_seconds)],
-      ["Widzowie", library.viewers.toLocaleString("pl-PL")],
-      ["Nigdy nieodtworzone", library.titles ? `${library.never_played.toLocaleString("pl-PL")} (${Math.round((library.never_played / library.titles) * 100)}%)` : "0"],
+      ["Widzowie", library.viewers.toLocaleString((globalThis.I18N_LOCALE || "pl-PL"))],
+      ["Nigdy nieodtworzone", library.titles ? `${library.never_played.toLocaleString((globalThis.I18N_LOCALE || "pl-PL"))} (${Math.round((library.never_played / library.titles) * 100)}%)` : "0"],
     ];
     for (const [label, value] of rows) {
       const figure = make("div", "stats-figure");
@@ -859,7 +859,7 @@ const MonitorStats = (() => {
       for (const title of data.never_played) {
         const row = make("li", "stats-account");
         const copy = make("span", "stats-recent-copy");
-        const added = `dodano ${new Date(title.added_at).toLocaleDateString("pl-PL", { day: "numeric", month: "short", year: "numeric" })}`;
+        const added = `dodano ${new Date(title.added_at).toLocaleDateString((globalThis.I18N_LOCALE || "pl-PL"), { day: "numeric", month: "short", year: "numeric" })}`;
         copy.append(make("strong", "", title.title), make("span", "stats-muted", [title.library, added].filter(Boolean).join(" · ")));
         row.append(copy, make("span", "stats-muted", size(title.bytes)));
         list.append(row);

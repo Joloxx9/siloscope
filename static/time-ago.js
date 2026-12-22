@@ -18,7 +18,8 @@ const TimeAgo = (() => {
   // Polish plural: 1 → one, 2–4 (not 12–14) → few, else many.
   function count(value, [one, few, many]) {
     const tens = value % 100, units = value % 10;
-    const word = value === 1 ? one : units >= 2 && units <= 4 && (tens < 12 || tens > 14) ? few : many;
+    const english = typeof I18N !== "undefined" ? I18N.plural(value, one) : null;
+    const word = english || (value === 1 ? one : units >= 2 && units <= 4 && (tens < 12 || tens > 14) ? few : many);
     return `${value} ${word}`;
   }
 

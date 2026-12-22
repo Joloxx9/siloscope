@@ -263,6 +263,27 @@
   }
 
   function renderAppearance(focusKey) {
+    // Language names stay in their own language, so either reader finds theirs.
+    const languageSection = makeSection("Język / Language");
+    languageSection.dataset.noI18n = "";
+    const languages = make("div", "language-picker");
+    languages.setAttribute("role", "group");
+    languages.setAttribute("aria-label", "Język / Language");
+    for (const [key, label] of I18N.languages) {
+      const button = make("button", "language-option", label);
+      button.type = "button";
+      button.lang = key;
+      button.dataset.order = `language-${key}`;
+      button.setAttribute("aria-pressed", String(I18N.lang === key));
+      button.addEventListener("click", () => {
+        if (I18N.lang === key) return;
+        I18N.set(key);
+        window.location.reload();
+      });
+      languages.append(button);
+    }
+    languageSection.append(languages);
+
     const themeSection = makeSection("Motyw");
     const grid = make("div", "theme-grid");
     for (const [key, label, description, [background, surface, accent, text]] of model.themes) {
@@ -345,13 +366,13 @@
     });
     toggle.append(copy, input);
     effects.append(toggle);
-    options.append(themeSection, accentSection, effects);
+    options.append(languageSection, themeSection, accentSection, effects);
     if (focusKey) options.querySelector(`[data-order="${focusKey}"]`)?.focus();
   }
 
   // Groups with their own forms instead of display preferences.
   const formGroups = new Set(["connections", "transcoder", "notifications"]);
-  for (const [key, definition] of Object.entries({ connections: { label: "Połączenia" }, appearance: { label: "Wygląd" }, ...model.groups, navigation: { label: "Nawigacja" }, transcoder: { label: "Transkoder" }, notifications: { label: "Powiadomienia" } })) {
+  for (const [key, definition] of Object.entries({ connections: { label: "Połączenia" }, appearance: { label: "Wygląd i język" }, ...model.groups, navigation: { label: "Nawigacja" }, transcoder: { label: "Transkoder" }, notifications: { label: "Powiadomienia" } })) {
     const button = make("button", "settings-menu-item");
     button.type = "button";
     const arrow = make("span", "", "\u203a");

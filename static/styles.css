@@ -2737,6 +2737,12 @@ h3 { letter-spacing: -0.01em; }
   .session-card { grid-template-columns: 92px minmax(0, 1fr); }
 }
 
+/* Language picker (Settings → Appearance and language). */
+.language-picker { display: inline-grid; grid-auto-flow: column; gap: 4px; padding: 4px; border: 1px solid var(--card-border); border-radius: 999px; background: var(--surface); }
+.language-option { min-width: 104px; min-height: 40px; padding: 8px 18px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: 14px; font-weight: 650; cursor: pointer; }
+.language-option[aria-pressed="true"] { background: var(--surface-raised); color: var(--text); box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+.language-option:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
 /* ---- Themes that want none of the depth ---- */
 :root[data-theme="contrast"] body,
 :root[data-theme="console"] body { background-image: none; }

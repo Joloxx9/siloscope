@@ -135,7 +135,7 @@ function redrawCharts() {
 }
 
 function formatUpdatedTime(date) {
-  return `Zaktualizowano ${new Intl.DateTimeFormat("pl-PL", {
+  return `Zaktualizowano ${new Intl.DateTimeFormat((globalThis.I18N_LOCALE || "pl-PL"), {
     hour: "numeric",
     minute: "2-digit",
     second: "2-digit",
@@ -379,9 +379,9 @@ function formatSampleTime(timestamp) {
     const options = rangeSpan() > 24 * 60 * 60_000
       ? { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }
       : { hour: "numeric", minute: "2-digit" };
-    return new Intl.DateTimeFormat("pl-PL", options).format(new Date(timestamp));
+    return new Intl.DateTimeFormat((globalThis.I18N_LOCALE || "pl-PL"), options).format(new Date(timestamp));
   }
-  return new Intl.DateTimeFormat("pl-PL", {
+  return new Intl.DateTimeFormat((globalThis.I18N_LOCALE || "pl-PL"), {
     hour: "numeric",
     minute: "2-digit",
     second: "2-digit",
@@ -710,7 +710,7 @@ function showDisks(disks) {
         item.append(
           elementWithClass("span", "disk-library-name", library.name || "Biblioteka"),
           bar,
-          elementWithClass("span", "disk-library-size", `${formatBytes(library.bytes)} · ${PL.count(Number(library.files).toLocaleString("pl-PL"), ["plik", "pliki", "plików"])}`),
+          elementWithClass("span", "disk-library-size", `${formatBytes(library.bytes)} · ${PL.count(Number(library.files).toLocaleString((globalThis.I18N_LOCALE || "pl-PL")), ["plik", "pliki", "plików"])}`),
         );
         list.append(item);
       }
@@ -1157,7 +1157,7 @@ function createSessionCard(session) {
     endsLabel.className = "session-ends";
     endsLabel.dateTime = ends.toISOString();
     endsLabel.textContent = `Koniec ${PlaybackTime.formatClock(ends)}`;
-    endsLabel.title = `Szacowany koniec: ${ends.toLocaleString("pl-PL", { dateStyle: "medium", timeStyle: "short" })}`;
+    endsLabel.title = `Szacowany koniec: ${ends.toLocaleString((globalThis.I18N_LOCALE || "pl-PL"), { dateStyle: "medium", timeStyle: "short" })}`;
     when.append(endsLabel);
   }
   const user = elementWithClass("span", "session-user", account);

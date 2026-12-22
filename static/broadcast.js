@@ -108,7 +108,7 @@ const Broadcast = (() => {
     }
     for (const item of info.recent) {
       const row = node("li", "broadcast-recent-row");
-      const when = new Intl.DateTimeFormat("pl-PL", { dateStyle: "short", timeStyle: "short" }).format(new Date(item.created_at));
+      const when = new Intl.DateTimeFormat((globalThis.I18N_LOCALE || "pl-PL"), { dateStyle: "short", timeStyle: "short" }).format(new Date(item.created_at));
       row.append(node("strong", "", item.title || item.body.slice(0, 80)));
       const counts = [`wysłane: ${item.sent}`, item.failed && `błędy: ${item.failed}`, item.pending && `w trakcie: ${item.pending}`].filter(Boolean).join(", ");
       row.append(node("span", "metric-detail", `${item.kind === "email" ? "E-mail" : "Na ekranie"} · ${when} · ${counts}`));

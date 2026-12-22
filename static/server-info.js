@@ -8,13 +8,13 @@
   let loadedAt = 0;
   let pending = false;
 
-  const number = value => (Number.isFinite(value) ? value.toLocaleString("pl-PL") : "");
+  const number = value => (Number.isFinite(value) ? value.toLocaleString((globalThis.I18N_LOCALE || "pl-PL")) : "");
   function bytes(value) {
     if (!Number.isFinite(value) || value <= 0) return "";
     const units = ["B", "KB", "MB", "GB", "TB", "PB"];
     let index = 0;
     while (value >= 1024 && index < units.length - 1) { value /= 1024; index++; }
-    return `${value.toLocaleString("pl-PL", { maximumFractionDigits: index >= 3 ? 2 : 0 })} ${units[index]}`;
+    return `${value.toLocaleString((globalThis.I18N_LOCALE || "pl-PL"), { maximumFractionDigits: index >= 3 ? 2 : 0 })} ${units[index]}`;
   }
   function version(build) {
     if (!build?.available) return "";
