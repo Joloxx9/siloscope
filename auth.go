@@ -561,7 +561,7 @@ func publicPath(path string) bool {
 		"/api/auth/login", "/api/auth/second-factor", "/api/auth/status", "/api/auth/logout", launchPath:
 		return true
 	}
-	return strings.HasPrefix(path, "/icons/")
+	return strings.HasPrefix(path, "/icons/") || strings.HasPrefix(path, "/fonts/")
 }
 
 // require guards every other route with a session, and refuses state-changing

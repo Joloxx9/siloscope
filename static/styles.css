@@ -2244,3 +2244,434 @@ body {
 .job-row .prep-details { margin-top: 8px; font-size: 12px; }
 .prep-details dt { color: var(--muted); }
 .prep-details dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+
+/* =====================================================================
+   Redesign 2026
+   A visual layer over everything above: a bundled typeface, a deeper
+   default palette, layered cards, a sidebar on wide screens and calmer,
+   bolder figures. It only uses the colour tokens, so every theme keeps
+   working; theme rules with a [data-theme] selector still win.
+   ===================================================================== */
+
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("/fonts/jakarta-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("/fonts/jakarta-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  --font: "Plus Jakarta Sans", "Avenir Next", Avenir, system-ui, sans-serif;
+  --radius-card: 20px;
+  --radius-control: 12px;
+  --card-shadow: 0 1px 0 rgb(255 255 255 / 0.035) inset, 0 1px 2px rgb(0 0 0 / 0.25), 0 12px 32px -12px rgb(0 0 0 / 0.45);
+  --card-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.025), transparent 120px);
+  --glow: color-mix(in srgb, var(--cpu) 14%, transparent);
+  --sidebar-width: 236px;
+}
+
+/* The default Silo theme: the same quiet black, with more depth between
+   page, card and control, and a touch more colour in the data. */
+:root[data-theme="silo"] {
+  --background: #0d0d10; --surface: #16161a; --surface-raised: #1e1e23; --border: #2a2a31;
+  --text: #ededf1; --muted: #9b9ba8; --primary-soft: #26262d;
+  --cpu: #7085ff; --ram: #22b89d; --download: #4aa8e4; --upload: #e09a3a;
+  --success: #3fcf8a; --danger: #f25555;
+  --chrome: rgb(13 13 16 / 0.82); --card-border: rgb(255 255 255 / 0.06);
+  --hairline: rgb(255 255 255 / 0.055); --track: rgb(255 255 255 / 0.065);
+  --series-1: #7085ff; --series-3: #22b89d;
+  --font: "Plus Jakarta Sans", "Avenir Next", Avenir, system-ui, sans-serif;
+}
+:root[data-theme="light"] {
+  --card-shadow: 0 1px 2px rgb(30 10 20 / 0.06), 0 10px 28px -14px rgb(30 10 20 / 0.18);
+  --card-sheen: none;
+}
+:root[data-theme="contrast"], :root[data-theme="console"], :root[data-theme="matrix"] {
+  --card-shadow: none; --card-sheen: none; --glow: transparent;
+}
+
+body {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(900px 420px at 50% -180px, var(--glow), transparent 70%),
+    linear-gradient(180deg, color-mix(in srgb, var(--primary) 2%, transparent), transparent 360px);
+  background-attachment: fixed;
+  font-feature-settings: "cv11", "ss01";
+  text-rendering: optimizeLegibility;
+}
+
+::selection { background: color-mix(in srgb, var(--cpu) 40%, transparent); }
+
+/* The banner only ever covers the status bar of an installed app. */
+.view-banner {
+  min-height: 0;
+  padding: env(safe-area-inset-top) 0 0;
+  border-bottom: 0;
+}
+
+.page-shell {
+  padding-top: 28px;
+  padding-bottom: 32px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+/* ---- Section headings ---- */
+.section-heading { margin-bottom: 18px; }
+.eyebrow {
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+h2 {
+  font-size: 26px;
+  font-weight: 750;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+}
+.activity-heading h2 { font-size: 26px; }
+h3 { letter-spacing: -0.01em; }
+#server-build, .section-heading .metric-detail { margin-top: 4px; font-size: 12px; }
+
+.live-indicator {
+  width: 9px;
+  height: 9px;
+  box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 18%, transparent), 0 0 14px currentColor;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .live-indicator.status-live { animation: live-pulse 2.4s ease-in-out infinite; }
+}
+@keyframes live-pulse {
+  0%, 100% { box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 18%, transparent), 0 0 14px currentColor; }
+  50% { box-shadow: 0 0 0 7px color-mix(in srgb, currentColor 6%, transparent), 0 0 20px currentColor; }
+}
+
+.count-badge {
+  padding: 6px 11px;
+  border-color: var(--card-border);
+  background: var(--surface-raised);
+  font-size: 11.5px;
+}
+
+.freshness {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--wash);
+}
+.freshness[hidden] { display: none; }
+.freshness.is-stale { background: color-mix(in srgb, var(--warning) 10%, transparent); }
+
+/* ---- Cards ---- */
+.metric-panel,
+.disk-panel,
+.node-card,
+.session-card,
+.stats-card,
+.stats-tile,
+.server-info,
+.empty-state {
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-card);
+  background: var(--card-sheen), var(--surface);
+  box-shadow: var(--card-shadow);
+}
+.metric-panel, .disk-panel { padding: 20px; }
+.node-card { padding: 18px; gap: 14px; }
+.metric-grid, .node-grid, .sessions-grid { gap: 16px; }
+.disk-panel { margin-bottom: 16px; }
+
+.metric-section-heading, .disk-heading { margin-bottom: 10px; }
+.metric-section-heading .eyebrow, .disk-heading .eyebrow { margin-bottom: 4px; }
+.metric-section-heading h3, .disk-heading h3 { font-size: 15px; font-weight: 650; color: var(--muted); }
+
+/* Big readings: the number is the headline of every card. */
+.metric-header strong {
+  font-size: 40px;
+  font-weight: 750;
+  letter-spacing: -0.04em;
+}
+.metric-name { font-size: 13px; letter-spacing: 0; }
+.metric-detail { font-size: 12px; }
+.network-value strong { font-size: 24px; font-weight: 750; letter-spacing: -0.03em; }
+.network-direction { font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; }
+.ifd-values strong { font-weight: 750; letter-spacing: -0.03em; }
+
+/* ---- Charts ---- */
+.chart-wrap { margin-top: 18px; }
+.chart-grid { stroke: var(--hairline); stroke-dasharray: 3 5; }
+.chart-baseline { stroke: var(--hairline-strong); stroke-dasharray: none; opacity: 0.6; }
+.chart-line { stroke-width: 2.4; filter: drop-shadow(0 4px 10px color-mix(in srgb, currentColor 0%, transparent)); }
+.chart-scale, .chart-footer { font-size: 10px; opacity: 0.85; }
+.chart-footer { margin-top: 6px; }
+.node-chart { height: 72px; }
+
+/* ---- Processes ---- */
+.cpu-processes { margin-top: 18px; padding-top: 14px; border-top-color: var(--hairline); }
+.cpu-processes h3 { font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; }
+.cpu-process-row { min-height: 30px; padding: 0 10px; border-radius: 8px; }
+.cpu-process-row:nth-child(odd) { background: var(--wash); }
+.cpu-process-row span:last-child { font-weight: 650; }
+
+/* ---- Disks ---- */
+.disk-list { gap: 20px; }
+.disk-row { gap: 20px; }
+.disk-name { font-size: 13.5px; font-weight: 650; }
+.disk-track {
+  height: 10px;
+  border-radius: 999px;
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.25);
+}
+.disk-fill {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--disk-color) 70%, transparent), var(--disk-color));
+  box-shadow: 0 0 12px color-mix(in srgb, var(--disk-color) 35%, transparent);
+}
+.disk-free-number { font-size: 32px; font-weight: 750; letter-spacing: -0.04em; }
+.disk-value { font-size: 12px; }
+.disk-libraries { gap: 8px 12px; margin-top: 6px; font-size: 12px; }
+.disk-library-bar { height: 6px; border-radius: 999px; }
+@media (max-width: 599px) {
+  .disk-row { gap: 14px; }
+  .disk-free-number { font-size: 26px; }
+  .metric-header strong { font-size: 36px; }
+}
+
+/* ---- Controls ---- */
+.range-select,
+.settings-duration select,
+#library-query,
+.transcoder-field input:not([type="checkbox"]),
+.transcoder-field select {
+  border-color: var(--card-border);
+  border-radius: var(--radius-control);
+  background-color: var(--surface);
+  box-shadow: var(--card-shadow);
+}
+.range-select {
+  min-height: 38px;
+  padding: 6px 34px 6px 14px;
+  appearance: none;
+  border-radius: 999px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239b9ba8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-position: right 13px center;
+  background-repeat: no-repeat;
+  font-size: 13px;
+  font-weight: 650;
+}
+.icon-button {
+  border-color: var(--card-border);
+  border-radius: var(--radius-control);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.icon-button:hover { background: var(--surface-raised); }
+#broadcast-open, #playback-history, #activity-back, #settings-back, #playback-select { border-radius: 999px; transition: background-color 0.15s ease, color 0.15s ease; }
+#broadcast-open:hover, #playback-history:hover, #activity-back:hover, #settings-back:hover, #playback-select:hover { background: var(--surface-raised); color: var(--text); }
+
+.settings-command { font-weight: 650; }
+
+/* ---- Now Playing ---- */
+.session-card {
+  clip-path: inset(0 round var(--radius-card));
+  gap: 16px;
+  padding: 16px;
+}
+.session-card > .session-backdrop { border-radius: calc(var(--radius-card) - 1px); clip-path: inset(0 round calc(var(--radius-card) - 1px)); }
+.session-backdrop > img { opacity: 0.9; }
+.poster {
+  border: 0;
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08), 0 10px 24px -6px rgb(0 0 0 / 0.6);
+}
+.session-title { font-weight: 750; letter-spacing: -0.02em; }
+.tag { border-radius: 999px; padding-inline: 9px; }
+.progress-track { height: 5px; border-radius: 999px; }
+.progress-fill { border-radius: 999px; box-shadow: 0 0 10px color-mix(in srgb, var(--primary) 50%, transparent); }
+.session-action {
+  border-radius: 999px !important;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+}
+.session-action:active { transform: scale(0.97); }
+:root[data-theme="light"] .session-card .session-footer { color: var(--muted); }
+.avatar { background: linear-gradient(135deg, var(--primary), color-mix(in srgb, var(--primary) 55%, var(--cpu))); }
+
+/* ---- Nodes ---- */
+.node-name { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+.node-role { font-size: 11px; }
+.node-status {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  font-size: 11px;
+  font-weight: 700;
+}
+.node-route-value { font-size: 34px; font-weight: 750; letter-spacing: -0.04em; }
+.node-route-label { font-size: 12px; }
+.node-stat {
+  padding: 9px 11px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--wash);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+  font-size: 11.5px;
+}
+.node-resources { font-size: 11.5px; }
+.node-stat-label, .node-role { font-size: 11.5px; }
+.node-history-legend, .node-history-empty { font-size: 11px; }
+.node-card:has(.node-unhealthy) { box-shadow: var(--card-shadow), inset 3px 0 0 var(--danger); }
+
+/* ---- Empty states, lists, settings ---- */
+.empty-state { min-height: 170px; border-style: solid; font-size: 13px; }
+.empty-state strong { font-size: 15px; }
+.empty-icon { width: 44px; height: 44px; }
+
+#settings-menu {
+  overflow: hidden;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-card);
+  background: var(--card-sheen), var(--surface);
+  box-shadow: var(--card-shadow);
+}
+.settings-menu-item {
+  padding: 17px 20px;
+  border-bottom-color: var(--hairline);
+  font-size: 16px;
+  font-weight: 550;
+  transition: background-color 0.15s ease;
+}
+.settings-menu-item:last-child { border-bottom: 0; }
+.settings-menu-item:hover { background: var(--surface-raised); }
+.ram-panel .metric-name { display: none; }
+.settings-toggle input, .transcoder-field input[type="checkbox"] { accent-color: var(--cpu); }
+
+.job-state { padding: 3px 10px; }
+.stats-tile-value { font-weight: 750; letter-spacing: -0.03em; }
+.stats-tile { padding: 16px 18px; }
+
+#replacement-dialog, #broadcast-dialog {
+  border-color: var(--card-border);
+  border-radius: 24px;
+  box-shadow: 0 30px 80px rgb(0 0 0 / 0.55);
+}
+#replacement-dialog::backdrop, #broadcast-dialog::backdrop { background: rgb(0 0 0 / 0.55); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+
+/* ---- Tab bar (phones and tablets) ---- */
+.tab-list {
+  border-color: color-mix(in srgb, var(--text) 9%, transparent);
+  box-shadow: 0 18px 40px -8px rgb(0 0 0 / 0.55), inset 0 1px 0 color-mix(in srgb, var(--text) 8%, transparent);
+}
+.tab-button { font-weight: 650; letter-spacing: -0.005em; }
+.tab-button:hover:not(.active) { color: var(--text); }
+.tab-button.active {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 11%, transparent);
+}
+.tab-button.active .tab-icon { color: var(--primary); }
+.tab-badge { border-color: var(--surface); background: var(--danger); box-shadow: 0 2px 6px rgb(0 0 0 / 0.4); }
+
+/* ---- Sidebar (wide screens) ---- */
+@media (min-width: 1100px) {
+  body {
+    --tab-bar-height: 0px;
+    padding-left: var(--sidebar-width);
+  }
+  body::after { content: none; }
+  .bottom-tabs {
+    top: 0;
+    right: auto;
+    width: var(--sidebar-width);
+    height: auto;
+    padding: max(20px, env(safe-area-inset-top)) 14px 20px max(14px, env(safe-area-inset-left));
+    border-right: 1px solid var(--hairline);
+    background: color-mix(in srgb, var(--surface) 55%, var(--background));
+    pointer-events: auto;
+  }
+  .tab-list {
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    gap: 2px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .tab-list::before {
+    content: "Siloscope";
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 40px;
+    margin: 0 4px 22px;
+    padding-left: 44px;
+    background: url("/icon-192.png") left center / 34px 34px no-repeat;
+    color: var(--text);
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+  }
+  .tab-button {
+    flex: 0 0 auto;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 12px;
+    min-height: 42px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .tab-button#settings-tab { margin-top: auto; }
+  .tab-button .tab-icon, .tab-button .tab-icon-wrap { width: 20px; height: 20px; }
+  .tab-button.active {
+    background: color-mix(in srgb, var(--text) 8%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 6%, transparent);
+  }
+  .tab-badge { top: 50%; right: auto; left: calc(100% + 132px); transform: translateY(-50%); border-color: transparent; }
+  .page-shell { width: min(100%, 1240px); padding: 40px 40px 48px; }
+  .section-heading { margin-bottom: 22px; }
+  h2, .activity-heading h2 { font-size: 30px; }
+}
+@media (min-width: 1100px) and (max-height: 640px) {
+  .tab-button { min-height: 36px; padding-block: 5px; }
+  .tab-list::before { margin-bottom: 10px; }
+}
+
+/* Wide screens: CPU and memory side by side under the disks. */
+@media (min-width: 1100px) {
+  .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row dense; }
+  .cpu-panel, .network-panel, .ram-panel { grid-column: auto; }
+  .network-panel, .ifd-panel { grid-column: 1 / -1; }
+}
+
+/* ---- Themes that want none of the depth ---- */
+:root[data-theme="contrast"] body,
+:root[data-theme="console"] body { background-image: none; }
+:root[data-theme="contrast"] .disk-fill,
+:root[data-theme="console"] .disk-fill,
+:root[data-theme="matrix"] .disk-fill { background: var(--disk-color); box-shadow: none; }
+:root[data-theme="console"] .tab-list::before,
+:root[data-theme="matrix"] .tab-list::before { background-image: none; padding-left: 4px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .session-action, .tab-button, .settings-menu-item, .icon-button { transition: none; }
+}

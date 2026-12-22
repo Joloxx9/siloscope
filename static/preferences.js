@@ -79,6 +79,7 @@ const MonitorPreferences = (() => {
         ["ifd.speed", "Szybkość pobierania plików", ".ifd-file-speed", "ifd.files"],
         ["ifd.bytes", "Pobrane bajty plików", ".ifd-file-bytes", "ifd.files"],
         ["memory", "Pamięć", ".ram-panel"],
+        ["memory.heading", "Nagłówek", ".ram-panel .metric-section-heading", "memory"],
         ["memory.value", "Bieżące użycie", ".ram-panel .metric-header > div", "memory"],
         ["memory.detail", "Pojemność", "#ram-detail", "memory"],
         ["memory.chart", "Wykres", ".ram-panel .chart-wrap", "memory"],
