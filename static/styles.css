@@ -2663,6 +2663,80 @@ h3 { letter-spacing: -0.01em; }
   .network-panel, .ifd-panel { grid-column: 1 / -1; }
 }
 
+/* ---- Round 2 ---- */
+
+/* Node figures stack (label over value) so nothing is cut off on phones. */
+.node-stat {
+  display: grid;
+  align-content: center;
+  justify-content: stretch;
+  gap: 3px;
+}
+.node-stat-label { font-size: 11px; }
+.node-stat strong { font-size: 14px; font-weight: 700; letter-spacing: -0.01em; }
+
+/* Pause, Message and End share one row on every card width. */
+.session-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, max-content));
+  gap: 6px;
+}
+.session-action {
+  min-width: 0;
+  padding-inline: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@container (max-width: 400px) {
+  .session-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .session-action { padding-inline: 8px; }
+  .session-action-danger { grid-column: 1 / -1; }
+}
+.session-action:hover:not(:disabled) { background: var(--surface-raised); }
+.session-action-danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 14%, transparent); }
+
+/* Disk labels in Polish. */
+.disk-free-label { font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; }
+
+/* Memory card grows its chart to match the CPU card beside it. */
+.metric-panel { display: flex; flex-direction: column; }
+.metric-panel > .chart-wrap { flex: 0 0 auto; }
+
+@media (min-width: 760px) {
+  /* Each disk becomes its own tile instead of one bar across the page. */
+  .disk-list { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; }
+  .disk-row {
+    align-items: start;
+    padding: 16px;
+    border-radius: 14px;
+    background: var(--wash);
+    box-shadow: inset 0 0 0 1px var(--hairline);
+  }
+  .disk-list > .disk-empty { grid-column: 1 / -1; }
+}
+
+@media (min-width: 1100px) {
+  /* Headings sit on the left, actions and status on the right. */
+  .section-heading { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+  .section-heading > div:first-child { grid-column: 1; justify-self: start; text-align: left; }
+  .section-heading > :last-child:not(div) { grid-column: 2; align-self: center; }
+  #server-build { text-align: left; }
+  #node-summary { grid-column: 2; grid-row: 1; min-height: 0; justify-self: end; }
+  .playback-toolbar { grid-column: 2; grid-row: 1; grid-template-columns: auto auto auto; gap: 8px; }
+  #session-count { order: -1; margin-right: 8px; }
+  .playback-toolbar > * { grid-column: auto !important; grid-row: auto !important; }
+  .resource-section .section-heading > .live-indicator { margin-bottom: 8px; }
+
+  .ram-panel > .chart-wrap { flex: 1 1 auto; min-height: var(--chart-height, 140px); }
+  .ram-panel > .chart-wrap > .chart { height: 100%; }
+
+  /* More room: Now Playing cards breathe a little more. */
+  .session-card { padding: 18px; gap: 18px; }
+  .session-card .poster { width: 92px; }
+  .session-card { grid-template-columns: 92px minmax(0, 1fr); }
+}
+
 /* ---- Themes that want none of the depth ---- */
 :root[data-theme="contrast"] body,
 :root[data-theme="console"] body { background-image: none; }

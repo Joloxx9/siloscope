@@ -724,7 +724,7 @@ function showDisks(disks) {
       elementWithClass("span", "disk-free-unit", freeSize.unit),
     );
     free.setAttribute("aria-label", `wolne ${freeSize.value} ${freeSize.unit}${disk.stale ? ", dane nieaktualne" : ""}`);
-    free.append(amount, elementWithClass("span", "disk-free-label", "free"));
+    free.append(amount, elementWithClass("span", "disk-free-label", "wolne"));
     row.append(summary, free);
     elements.diskList.append(row);
   }
