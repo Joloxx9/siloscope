@@ -106,6 +106,15 @@ function setConnection(kind, label) {
   elements.connection.title = label;
 }
 
+// The phone tab bar scrolls sideways; keep the open tab in view.
+function revealTab(button) {
+  const list = button.parentElement;
+  if (!list || list.scrollWidth <= list.clientWidth) return;
+  const left = button.getBoundingClientRect().left - list.getBoundingClientRect().left + list.scrollLeft;
+  if (left < list.scrollLeft) list.scrollTo({ left, behavior: "smooth" });
+  else if (left + button.offsetWidth > list.scrollLeft + list.clientWidth) list.scrollTo({ left: left + button.offsetWidth - list.clientWidth, behavior: "smooth" });
+}
+
 function setView(view) {
   if (!Object.hasOwn(state.viewScroll, view)) return;
   const scrollPane = document.querySelector(".page-shell");
@@ -117,6 +126,7 @@ function setView(view) {
     const selected = button.dataset.tab === (view === "history" ? "playing" : view);
     button.classList.toggle("active", selected);
     button.setAttribute("aria-selected", String(selected));
+    if (selected) revealTab(button);
   }
   window.requestAnimationFrame(() => {
     scrollPane.scrollTo(0, state.viewScroll[view]);
