@@ -710,6 +710,8 @@ const MonitorStats = (() => {
       }
     } catch {
       // The picker just keeps "Wszyscy użytkownicy" until the next render.
+    } finally {
+      peopleListPending = false;
     }
   }
 
@@ -1283,13 +1285,14 @@ const MonitorStats = (() => {
         if (state.person && state.profile) params.set("profile", state.profile);
         const [response, people] = await Promise.all([
           fetch(`/api/stats?${params}`, { cache: "no-store", signal: AbortSignal.timeout(20000) }),
-          state.person ? fetch("/api/people", { cache: "no-store", signal: AbortSignal.timeout(20000) }).then(reply => reply.ok ? reply.json() : []) : Promise.resolve(state.people),
+          state.person ? fetch("/api/people", { cache: "no-store", signal: AbortSignal.timeout(20000) }).then(reply => reply.ok ? reply.json() : null) : Promise.resolve(null),
         ]);
         if (!response.ok) throw new Error();
         const data = await response.json();
         if (id !== request) return;
         state.data = data;
-        state.people = Array.isArray(people) ? people : [];
+        // Only a fresh list replaces the people the picker already has.
+        if (Array.isArray(people) && people.length) state.people = people;
       }
     } catch {
       if (id !== request) return;
