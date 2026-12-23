@@ -5,6 +5,8 @@ on:
   # this workflow with the new tag. A tag pushed by hand publishes directly.
   push:
     tags: ["v*"]
+    # The redesign branch publishes a test image, :redesign, on every push.
+    branches: [redesign]
   workflow_dispatch:
     inputs:
       tag:
@@ -49,6 +51,7 @@ jobs:
           # the triggering ref, which is main when release.yml calls this.
           flavor: latest=false
           tags: |
+            type=raw,value=${{ env.TAG }},enable=${{ !startsWith(env.TAG, 'v') }}
             type=raw,value=latest,enable=${{ startsWith(env.TAG, 'v') && !contains(env.TAG, '-') }}
             type=semver,pattern={{version}},value=${{ env.TAG }}
             type=semver,pattern={{major}}.{{minor}},value=${{ env.TAG }}
