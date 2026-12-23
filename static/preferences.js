@@ -144,7 +144,18 @@ const MonitorPreferences = (() => {
     if (Array.isArray(raw?.systemOrder)) {
       result.systemOrder = [...new Set([...raw.systemOrder.filter(key => systemOrder.includes(key)), ...systemOrder])];
     }
-    if (Array.isArray(raw?.navOrder)) result.navOrder = [...new Set([...raw.navOrder.filter(key => navOrder.includes(key)), ...navOrder])];
+    if (Array.isArray(raw?.navOrder)) {
+      // A tab added since the order was saved goes after the tab it follows
+      // by default, so Settings stays last unless it was moved.
+      const order = [...new Set(raw.navOrder.filter(key => navOrder.includes(key)))];
+      navOrder.forEach((key, index) => {
+        if (order.includes(key)) return;
+        const before = navOrder.slice(0, index).reverse().find(previous => order.includes(previous));
+        if (before) order.splice(order.indexOf(before) + 1, 0, key);
+        else order.push(key);
+      });
+      result.navOrder = order;
+    }
     // Settings can never be hidden: it is the only way back to this option.
     if (Array.isArray(raw?.navHidden)) result.navHidden = [...new Set(raw.navHidden.filter(key => navOrder.includes(key) && key !== "settings"))];
     if (themes.some(([key]) => key === raw?.theme)) result.theme = raw.theme;
