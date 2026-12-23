@@ -147,7 +147,9 @@ func (app *application) loadStatsPlays(request *http.Request, r statsRange, sour
 			&play.reasons, &play.hwEncode, &play.sourceRes, &play.streamRes); err != nil {
 			return nil, err
 		}
-		if play.status != "active" && !play.watched && play.watchSeconds < minimumPlaySeconds {
+		// A play only counts once it has been watched for a while, even while it
+		// is still open: a session paused right after it started is not a play.
+		if !play.watched && play.watchSeconds < minimumPlaySeconds {
 			continue
 		}
 		plays = append(plays, play)

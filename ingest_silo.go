@@ -112,7 +112,9 @@ type siloHistoryEntry struct {
 	Played        *float64 `json:"played_seconds"`
 	Paused        *float64 `json:"paused_seconds"`
 	StartPosition *float64 `json:"start_position_seconds"`
-	PlayMethod    string   `json:"play_method"`
+	// Where the play stopped. Older Silo builds sent it as watched_seconds.
+	EndPosition *float64 `json:"end_position_seconds"`
+	PlayMethod  string   `json:"play_method"`
 	// Why it wasn't direct play; Silo builds from late November 2026 on.
 	AdaptationReasons []string `json:"adaptation_reasons"`
 	VideoDecision     *string  `json:"video_decision"`
@@ -364,12 +366,16 @@ func (ingest *siloIngester) recordHistory(ctx context.Context, entry siloHistory
 	fields.set("episode_number", entry.EpisodeNumber)
 	fields.set("media_duration_s", entry.Duration)
 	fields.set("start_position_s", entry.StartPosition)
-	fields.set("end_position_s", entry.Watched)
+	end := entry.EndPosition
+	if end == nil && entry.Watched > 0 {
+		end = &entry.Watched
+	}
+	fields.set("end_position_s", end)
 	fields.set("played_s", entry.Played)
 	fields.set("paused_s", entry.Paused)
 	fields.set("watched", entry.Completed)
-	if entry.Duration != nil && *entry.Duration > 0 {
-		fields.set("percent_complete", math.Min(100, entry.Watched / *entry.Duration * 100))
+	if end != nil && entry.Duration != nil && *entry.Duration > 0 {
+		fields.set("percent_complete", math.Min(100, *end / *entry.Duration * 100))
 	}
 	fields.set("ip_address", entry.ClientIP)
 	fields.set("client_name", entry.ClientName)
