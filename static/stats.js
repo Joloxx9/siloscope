@@ -35,6 +35,40 @@ const MonitorStats = (() => {
     return node;
   }
 
+  // Unique ids for the gradients each chart defines.
+  let gradientCount = 0;
+  function gradient(chart, color, top, stops = [[0, top], [1, 0]]) {
+    const id = `stats-gradient-${++gradientCount}`;
+    const defs = chart.querySelector("defs") || chart.insertBefore(svg("defs"), chart.firstChild);
+    const fill = svg("linearGradient", { id, x1: 0, y1: 0, x2: 0, y2: 1 });
+    for (const [offset, opacity] of stops) fill.append(svg("stop", { offset, "stop-color": color, "stop-opacity": opacity }));
+    defs.append(fill);
+    return `url(#${id})`;
+  }
+
+  // A smooth path through the points that never overshoots them
+  // (monotone cubic, Fritsch–Carlson), so a count never dips below zero.
+  function smoothPath(points) {
+    if (points.length < 3) return points.map(([px, py], index) => `${index ? "L" : "M"}${px.toFixed(1)},${py.toFixed(1)}`).join("");
+    const n = points.length;
+    const slopes = [];
+    for (let i = 0; i < n - 1; i++) slopes.push((points[i + 1][1] - points[i][1]) / (points[i + 1][0] - points[i][0]));
+    const tangents = [slopes[0]];
+    for (let i = 1; i < n - 1; i++) tangents.push(slopes[i - 1] * slopes[i] <= 0 ? 0 : (slopes[i - 1] + slopes[i]) / 2);
+    tangents.push(slopes[n - 2]);
+    for (let i = 0; i < n - 1; i++) {
+      if (slopes[i] === 0) { tangents[i] = tangents[i + 1] = 0; continue; }
+      const a = tangents[i] / slopes[i], b = tangents[i + 1] / slopes[i], h = a * a + b * b;
+      if (h > 9) { const t = 3 / Math.sqrt(h); tangents[i] = t * a * slopes[i]; tangents[i + 1] = t * b * slopes[i]; }
+    }
+    let d = `M${points[0][0].toFixed(1)},${points[0][1].toFixed(1)}`;
+    for (let i = 0; i < n - 1; i++) {
+      const [x0, y0] = points[i], [x1, y1] = points[i + 1], dx = (x1 - x0) / 3;
+      d += `C${(x0 + dx).toFixed(1)},${(y0 + tangents[i] * dx).toFixed(1)} ${(x1 - dx).toFixed(1)},${(y1 - tangents[i + 1] * dx).toFixed(1)} ${x1.toFixed(1)},${y1.toFixed(1)}`;
+    }
+    return d;
+  }
+
   const PLURALS = {
     device: ["urządzenie", "urządzenia", "urządzeń"], episode: ["odcinek", "odcinki", "odcinków"], play: ["odtworzenie", "odtworzenia", "odtworzeń"],
     rewatch: ["powtórka", "powtórki", "powtórek"], stream: ["strumień", "strumienie", "strumieni"], title: ["tytuł", "tytuły", "tytułów"], transcode: ["transkodowanie", "transkodowania", "transkodowań"],
@@ -167,11 +201,16 @@ const MonitorStats = (() => {
     }
     axes(chart, width, height, maxValue, labels, unit);
     for (const item of series) {
-      const path = points.map((point, index) => `${index ? "L" : "M"}${x(index).toFixed(1)},${y(item.value(point)).toFixed(1)}`).join("");
-      if (series.length === 1 && points.length > 1) {
-        chart.append(svg("path", { d: `${path}L${x(points.length - 1)},${y(0)}L${x(0)},${y(0)}Z`, fill: item.color, "fill-opacity": "0.14" }));
+      const coords = points.map((point, index) => [x(index), y(item.value(point))]);
+      const path = smoothPath(coords);
+      if (points.length > 1) {
+        const fill = gradient(chart, item.color, series.length === 1 ? 0.38 : 0.16);
+        chart.append(svg("path", { d: `${path}L${x(points.length - 1)},${y(0)}L${x(0)},${y(0)}Z`, fill, class: "stats-area" }));
       }
-      chart.append(svg("path", { d: path, fill: "none", stroke: item.color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+      chart.append(svg("path", { d: path, fill: "none", stroke: item.color, "stroke-width": 7, "stroke-opacity": 0.14, "stroke-linejoin": "round", "stroke-linecap": "round", class: "stats-glow" }));
+      chart.append(svg("path", { d: path, fill: "none", stroke: item.color, "stroke-width": 2.5, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+      const [lastX, lastY] = coords[coords.length - 1];
+      chart.append(svg("circle", { cx: lastX, cy: lastY, r: 7, fill: item.color, "fill-opacity": 0.22 }), svg("circle", { cx: lastX, cy: lastY, r: 3.5, fill: item.color, stroke: "var(--surface)", "stroke-width": 1.5 }));
     }
     const cross = svg("line", { y1: PAD.top, y2: height - PAD.bottom, class: "stats-crosshair", visibility: "hidden" });
     const dots = series.map(item => svg("circle", { r: 4, fill: item.color, stroke: "var(--surface)", "stroke-width": 2, visibility: "hidden" }));
@@ -227,15 +266,16 @@ const MonitorStats = (() => {
     });
     axes(chart, width, height, maxValue, axisLabels);
     const tip = tooltipLayer(wrap);
+    const barFill = gradient(chart, COLORS.series, 1, [[0, 1], [1, 0.35]]);
     values.forEach((value, index) => {
       const barHeight = (value / maxValue) * plotHeight;
       const bx = PAD.left + slot * index + (slot - barWidth) / 2;
       const by = PAD.top + plotHeight - barHeight;
       if (value > 0) {
-        const radius = Math.min(4, barWidth / 2, barHeight);
+        const radius = Math.min(6, barWidth / 2, barHeight);
         chart.append(svg("path", {
           d: `M${bx},${by + barHeight}V${by + radius}Q${bx},${by} ${bx + radius},${by}H${bx + barWidth - radius}Q${bx + barWidth},${by} ${bx + barWidth},${by + radius}V${by + barHeight}Z`,
-          fill: COLORS.series,
+          fill: barFill,
         }));
       }
       const hit = svg("rect", { x: PAD.left + slot * index, y: PAD.top, width: slot, height: plotHeight, fill: "transparent" });
@@ -321,12 +361,12 @@ const MonitorStats = (() => {
 
   function statTiles(totals, includeUsers) {
     const grid = make("div", "stats-tiles");
-    const tiles = [["Odtworzenia", totals.plays.toLocaleString((globalThis.I18N_LOCALE || "pl-PL"))], ["Czas oglądania", duration(totals.watch_seconds)]];
-    if (includeUsers) tiles.push(["Użytkownicy", totals.users.toLocaleString((globalThis.I18N_LOCALE || "pl-PL"))]);
-    tiles.push(["Tytuły", totals.titles.toLocaleString((globalThis.I18N_LOCALE || "pl-PL"))]);
-    if (!includeUsers) tiles.push(["Urządzenia", totals.devices.toLocaleString((globalThis.I18N_LOCALE || "pl-PL"))]);
-    for (const [label, value] of tiles) {
-      const tile = make("div", "stats-tile");
+    const tiles = [["Odtworzenia", totals.plays.toLocaleString((globalThis.I18N_LOCALE || "pl-PL")), "plays"], ["Czas oglądania", duration(totals.watch_seconds), "time"]];
+    if (includeUsers) tiles.push(["Użytkownicy", totals.users.toLocaleString((globalThis.I18N_LOCALE || "pl-PL")), "users"]);
+    tiles.push(["Tytuły", totals.titles.toLocaleString((globalThis.I18N_LOCALE || "pl-PL")), "titles"]);
+    if (!includeUsers) tiles.push(["Urządzenia", totals.devices.toLocaleString((globalThis.I18N_LOCALE || "pl-PL")), "devices"]);
+    for (const [label, value, kind] of tiles) {
+      const tile = make("div", `stats-tile stats-tile-${kind}`);
       tile.append(make("strong", "stats-tile-value", value), make("span", "stats-tile-label", label));
       grid.append(tile);
     }
