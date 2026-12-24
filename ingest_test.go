@@ -253,6 +253,46 @@ func TestResumeGrouping(t *testing.T) {
 	}
 }
 
+// A pause long enough for Silo to expire the session splits one viewing into
+// attempts; with no stop position, start plus watch time places the stop.
+func TestResumeAfterLongPauseJoinsTheSameGroup(t *testing.T) {
+	s, err := openStore(filepath.Join(t.TempDir(), "siloscope.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.close()
+	ctx := context.Background()
+	account, _ := s.ensureAccount(ctx, accountInfo{Source: "silo", ExternalID: "1"}, time.Time{})
+	base := time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC)
+	play := func(key string, start time.Time, startPos, played float64) int64 {
+		fields := playFields{}
+		fields.set("status", "stopped")
+		fields.set("account_id", account)
+		fields.set("item_id", "e4311")
+		fields.set("started_at", start)
+		fields.set("ended_at", start.Add(40*time.Minute))
+		fields.set("start_position_s", startPos)
+		fields.set("played_s", played)
+		id, _, err := s.upsertPlay(ctx, "silo", key, fields)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s.finalizeGroup(ctx, id)
+		return id
+	}
+	first := play("a", base, 0, 665)
+	second := play("b", base.Add(54*time.Minute), 805, 296) // a seek of 140 s
+	third := play("c", base.Add(30*time.Hour), 1101, 650)   // carried on the next day
+	fresh := play("d", base.Add(31*time.Hour), 0, 600)      // started again from the top
+	group := func(id int64) (g int64) {
+		_ = s.db.QueryRow(`SELECT group_id FROM plays WHERE id=?`, id).Scan(&g)
+		return
+	}
+	if group(second) != first || group(third) != first || group(fresh) != fresh {
+		t.Fatalf("groups = %d %d %d %d", group(first), group(second), group(third), group(fresh))
+	}
+}
+
 func TestPersonNamesFollowAccountsUntilRenamed(t *testing.T) {
 	s, err := openStore(filepath.Join(t.TempDir(), "siloscope.db"))
 	if err != nil {

@@ -194,7 +194,7 @@ const Jobs = (() => {
       freshness.classList.add("is-stale");
       return;
     }
-    freshness.textContent = `Zadania: zaktualizowano ${new Intl.DateTimeFormat("pl-PL", { hour: "numeric", minute: "2-digit", second: "2-digit" }).format(lastLoadedAt)}`;
+    freshness.textContent = `Zadania: zaktualizowano ${new Intl.DateTimeFormat((globalThis.I18N_LOCALE || "pl-PL"), { hour: "numeric", minute: "2-digit", second: "2-digit" }).format(lastLoadedAt)}`;
     freshness.classList.remove("is-stale");
   }
 

@@ -11,26 +11,28 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=pl-20261215-r1">
     <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png?v=pl-20261215-r1">
     <link rel="manifest" href="/site.webmanifest?v=pl-20261215-r1">
-    <link rel="stylesheet" href="/styles.css?v=pl-20261217-r1">
-    <script src="/i18n.js?v=pl-20261215-r1" defer></script>
-    <script src="/preferences.js?v=pl-20261215-r1" defer></script>
+    <link rel="stylesheet" href="/styles.css?v=pl-20261223-r4">
+    <script src="/i18n-en.js?v=20261222-r2" defer></script>
+    <script src="/i18n.js?v=20261222-r2" defer></script>
+    <script src="/preferences.js?v=pl-20261223-r3" defer></script>
     <script src="/time-ago.js?v=pl-20261215-r1" defer></script>
     <script src="/activity.js?v=pl-20261215-r4" defer></script>
     <script src="/playback-time.js?v=pl-20261215-r1" defer></script>
     <script src="/preparations.js?v=pl-20261215-r1" defer></script>
-    <script src="/app.js?v=pl-20261215-r19" defer></script>
+    <script src="/app.js?v=pl-20261223-r21" defer></script>
     <script src="/infinidysk.js?v=pl-20261215-r1" defer></script>
     <script src="/transcoder.js?v=pl-20261215-r1" defer></script>
     <script src="/restart.js?v=pl-20261215-r19" defer></script>
     <script src="/notifications.js?v=pl-20261215-r1" defer></script>
     <script src="/connections.js?v=pl-20261215-r1" defer></script>
-    <script src="/settings.js?v=pl-20261215-r1" defer></script>
-    <script src="/stats.js?v=pl-20261217-r1" defer></script>
+    <script src="/settings.js?v=pl-20261222-r2" defer></script>
+    <script src="/stats.js?v=pl-20261223-r3" defer></script>
     <script src="/theme-effects.js?v=pl-20261215-r1" defer></script>
     <script src="/account.js?v=pl-20261215-r1" defer></script>
     <script src="/library.js?v=pl-20261215-r1" defer></script>
     <script src="/jobs.js?v=pl-20261215-r2" defer></script>
     <script src="/subtitles.js?v=pl-20261215-r1" defer></script>
+    <script src="/requests.js?v=20261222-r1" defer></script>
     <script src="/trickplay.js?v=pl-20261215-r17" defer></script>
     <script src="/diagnostics.js?v=pl-20261215-r14" defer></script>
     <script src="/server-info.js?v=pl-20261215-r8" defer></script>
@@ -134,7 +136,8 @@
             </div>
           </article>
 
-          <article class="metric-panel ram-panel">
+          <article class="metric-panel ram-panel" aria-labelledby="ram-heading">
+            <div class="metric-section-heading"><p class="eyebrow">Pamięć</p><h3 id="ram-heading">Użycie RAM</h3></div>
             <div class="metric-header">
               <div>
                 <span class="metric-name">Pamięć</span>
@@ -260,6 +263,40 @@
         <p id="subtitle-status" class="inline-message" role="status"></p>
         <ol id="subtitle-list" class="job-list subtitle-list"></ol>
         <button id="subtitle-more" class="settings-command" type="button" hidden>Pokaż więcej</button>
+      </section>
+
+      <section class="requests-section" data-view="requests" aria-labelledby="requests-heading" hidden>
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">Zamówienia w Silo</p>
+            <h2 id="requests-heading">Prośby</h2>
+          </div>
+          <span id="requests-summary" class="metric-detail" role="status">Ładowanie</span>
+        </div>
+        <p id="requests-disabled" class="inline-message request-disabled" hidden>Prośby są wyłączone w Silo. Kolejkę nadal można obsługiwać.</p>
+        <div id="request-views" class="request-views" role="tablist" aria-label="Kolejka próśb"></div>
+        <form id="request-filters" class="subtitle-filters request-filters" role="search">
+          <label><span class="visually-hidden">Rodzaj</span><select id="request-type">
+            <option value="">Filmy i seriale</option>
+            <option value="movie">Filmy</option>
+            <option value="series">Seriale</option>
+          </select></label>
+          <label><span class="visually-hidden">Użytkownik</span><select id="request-user">
+            <option value="">Wszyscy użytkownicy</option>
+          </select></label>
+          <label class="subtitle-query"><span class="visually-hidden">Szukaj tytułu</span><input id="request-query" type="search" placeholder="Szukaj tytułu" maxlength="200" autocomplete="off"></label>
+        </form>
+        <p id="request-status" class="inline-message" role="status"></p>
+        <ol id="request-list" class="request-list"></ol>
+        <button id="request-more" class="settings-command" type="button" hidden>Pokaż więcej</button>
+        <details id="request-settings" class="request-panel">
+          <summary><span>Ustawienia próśb</span><small class="metric-detail">Limity i akceptacja dla całego serwera</small></summary>
+          <div id="request-settings-body" class="request-panel-body"></div>
+        </details>
+        <details id="request-limits" class="request-panel">
+          <summary><span>Limity użytkowników</span><small class="metric-detail">Wyjątki dla pojedynczych kont</small></summary>
+          <div id="request-limits-body" class="request-panel-body"></div>
+        </details>
       </section>
 
       <section class="sessions-section" data-view="playing" aria-labelledby="sessions-heading" hidden>
@@ -469,6 +506,13 @@
             <span id="subtitles-badge" class="tab-badge" aria-label="Zadania napisów AI" hidden>0</span>
           </span>
           <span>Napisy</span>
+        </button>
+        <button id="requests-tab" class="tab-button" type="button" role="tab" aria-selected="false" data-tab="requests">
+          <span class="tab-icon-wrap">
+            <span class="ui-icon tab-icon icon-requests" aria-hidden="true"></span>
+            <span id="requests-badge" class="tab-badge" aria-label="Prośby do akceptacji" hidden>0</span>
+          </span>
+          <span>Prośby</span>
         </button>
         <button id="library-tab" class="tab-button" type="button" role="tab" aria-selected="false" data-tab="library"><span class="ui-icon tab-icon icon-library" aria-hidden="true"></span><span>Biblioteka</span></button>
         <button id="settings-tab" class="tab-button" type="button" role="tab" aria-selected="false" data-tab="settings">

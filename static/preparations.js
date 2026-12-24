@@ -29,7 +29,7 @@ const Preparations = (() => {
     return ({ 1: "1.0", 2: "2.0", 6: "5.1", 7: "6.1", 8: "7.1" })[count] || (count > 0 ? `${count} kan.` : "");
   }
 
-  const decimal = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 1 });
+  const decimal = new Intl.NumberFormat((globalThis.I18N_LOCALE || "pl-PL"), { maximumFractionDigits: 1 });
 
   function bytes(value) {
     const size = Number(value);

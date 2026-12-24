@@ -24,13 +24,13 @@
     if (text != null) element.textContent = text;
     return element;
   }
-  const number = value => Number(value || 0).toLocaleString("pl-PL");
+  const number = value => Number(value || 0).toLocaleString((globalThis.I18N_LOCALE || "pl-PL"));
   function size(bytes) {
     if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
     const units = ["B", "KB", "MB", "GB", "TB"];
     let index = 0;
     while (bytes >= 1024 && index < units.length - 1) { bytes /= 1024; index++; }
-    return `${bytes.toLocaleString("pl-PL", { maximumFractionDigits: index >= 3 ? 1 : 0 })} ${units[index]}`;
+    return `${bytes.toLocaleString((globalThis.I18N_LOCALE || "pl-PL"), { maximumFractionDigits: index >= 3 ? 1 : 0 })} ${units[index]}`;
   }
 
   let busy = false;
@@ -126,7 +126,7 @@
     scanButton.textContent = scan.running ? "Szukanie…" : scan.finished_at ? "Szukaj ponownie" : "Znajdź pliki z błędami";
     if (scan.running) scanStatus.textContent = scan.total ? `Sprawdzono ${number(scan.checked)} z ${number(scan.total)}` : "Czytanie katalogu…";
     else if (scan.error) scanStatus.textContent = scan.error;
-    else if (scan.finished_at) scanStatus.textContent = `Sprawdzono ${new Date(scan.finished_at).toLocaleString("pl-PL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`;
+    else if (scan.finished_at) scanStatus.textContent = `Sprawdzono ${new Date(scan.finished_at).toLocaleString((globalThis.I18N_LOCALE || "pl-PL"), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`;
     else scanStatus.textContent = "";
     const items = scan.items || [];
     problems.replaceChildren(...items.map(problemRow));

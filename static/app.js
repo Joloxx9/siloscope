@@ -56,7 +56,7 @@ const state = {
   freshness: {},
   freshnessTimer: null,
   view: "system",
-  viewScroll: { system: 0, infrastructure: 0, playing: 0, history: 0, stats: 0, tasks: 0, subtitles: 0, settings: 0, library: 0 },
+  viewScroll: { system: 0, infrastructure: 0, playing: 0, history: 0, stats: 0, tasks: 0, subtitles: 0, requests: 0, settings: 0, library: 0 },
 };
 
 if (document.documentElement.dataset.libraryEnabled !== "true") {
@@ -106,6 +106,15 @@ function setConnection(kind, label) {
   elements.connection.title = label;
 }
 
+// The phone tab bar scrolls sideways; keep the open tab in view.
+function revealTab(button) {
+  const list = button.parentElement;
+  if (!list || list.scrollWidth <= list.clientWidth) return;
+  const left = button.getBoundingClientRect().left - list.getBoundingClientRect().left + list.scrollLeft;
+  if (left < list.scrollLeft) list.scrollTo({ left, behavior: "smooth" });
+  else if (left + button.offsetWidth > list.scrollLeft + list.clientWidth) list.scrollTo({ left: left + button.offsetWidth - list.clientWidth, behavior: "smooth" });
+}
+
 function setView(view) {
   if (!Object.hasOwn(state.viewScroll, view)) return;
   const scrollPane = document.querySelector(".page-shell");
@@ -117,6 +126,7 @@ function setView(view) {
     const selected = button.dataset.tab === (view === "history" ? "playing" : view);
     button.classList.toggle("active", selected);
     button.setAttribute("aria-selected", String(selected));
+    if (selected) revealTab(button);
   }
   window.requestAnimationFrame(() => {
     scrollPane.scrollTo(0, state.viewScroll[view]);
@@ -135,7 +145,7 @@ function redrawCharts() {
 }
 
 function formatUpdatedTime(date) {
-  return `Zaktualizowano ${new Intl.DateTimeFormat("pl-PL", {
+  return `Zaktualizowano ${new Intl.DateTimeFormat((globalThis.I18N_LOCALE || "pl-PL"), {
     hour: "numeric",
     minute: "2-digit",
     second: "2-digit",
@@ -379,9 +389,9 @@ function formatSampleTime(timestamp) {
     const options = rangeSpan() > 24 * 60 * 60_000
       ? { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }
       : { hour: "numeric", minute: "2-digit" };
-    return new Intl.DateTimeFormat("pl-PL", options).format(new Date(timestamp));
+    return new Intl.DateTimeFormat((globalThis.I18N_LOCALE || "pl-PL"), options).format(new Date(timestamp));
   }
-  return new Intl.DateTimeFormat("pl-PL", {
+  return new Intl.DateTimeFormat((globalThis.I18N_LOCALE || "pl-PL"), {
     hour: "numeric",
     minute: "2-digit",
     second: "2-digit",
@@ -710,7 +720,7 @@ function showDisks(disks) {
         item.append(
           elementWithClass("span", "disk-library-name", library.name || "Biblioteka"),
           bar,
-          elementWithClass("span", "disk-library-size", `${formatBytes(library.bytes)} · ${PL.count(Number(library.files).toLocaleString("pl-PL"), ["plik", "pliki", "plików"])}`),
+          elementWithClass("span", "disk-library-size", `${formatBytes(library.bytes)} · ${PL.count(Number(library.files).toLocaleString((globalThis.I18N_LOCALE || "pl-PL")), ["plik", "pliki", "plików"])}`),
         );
         list.append(item);
       }
@@ -724,7 +734,7 @@ function showDisks(disks) {
       elementWithClass("span", "disk-free-unit", freeSize.unit),
     );
     free.setAttribute("aria-label", `wolne ${freeSize.value} ${freeSize.unit}${disk.stale ? ", dane nieaktualne" : ""}`);
-    free.append(amount, elementWithClass("span", "disk-free-label", "free"));
+    free.append(amount, elementWithClass("span", "disk-free-label", "wolne"));
     row.append(summary, free);
     elements.diskList.append(row);
   }
@@ -1157,7 +1167,7 @@ function createSessionCard(session) {
     endsLabel.className = "session-ends";
     endsLabel.dateTime = ends.toISOString();
     endsLabel.textContent = `Koniec ${PlaybackTime.formatClock(ends)}`;
-    endsLabel.title = `Szacowany koniec: ${ends.toLocaleString("pl-PL", { dateStyle: "medium", timeStyle: "short" })}`;
+    endsLabel.title = `Szacowany koniec: ${ends.toLocaleString((globalThis.I18N_LOCALE || "pl-PL"), { dateStyle: "medium", timeStyle: "short" })}`;
     when.append(endsLabel);
   }
   const user = elementWithClass("span", "session-user", account);

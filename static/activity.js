@@ -9,7 +9,7 @@ const PlaybackActivity = (() => {
   const list = document.getElementById("activity-list");
   const more = document.getElementById("activity-more");
   const status = document.getElementById("activity-status");
-  const clock = value => new Date(value).toLocaleString("pl-PL", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  const clock = value => new Date(value).toLocaleString((globalThis.I18N_LOCALE || "pl-PL"), { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
   function element(tag, className, text) {
     const node = document.createElement(tag);
     node.className = className;

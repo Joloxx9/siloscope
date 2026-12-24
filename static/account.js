@@ -35,7 +35,7 @@
     input.value = state.secret || "";
     const last = $("launch-last");
     last.textContent = state.last_launch
-      ? `Ostatnio otwarto z Silo ${new Date(state.last_launch).toLocaleString("pl-PL")}${state.last_user ? ` (${state.last_user})` : ""}.`
+      ? `Ostatnio otwarto z Silo ${new Date(state.last_launch).toLocaleString((globalThis.I18N_LOCALE || "pl-PL"))}${state.last_user ? ` (${state.last_user})` : ""}.`
       : "Jeszcze nie otwierano z Silo.";
     $("launch-regenerate").hidden = Boolean(state.from_env);
     if (state.from_env) last.textContent += " Ustawiony przez SILO_LAUNCH_SECRET.";

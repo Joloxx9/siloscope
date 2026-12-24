@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"sort"
@@ -321,7 +322,63 @@ func openStore(path string) (*store, error) {
 		db.Close()
 		return nil, err
 	}
+	restrictDatabaseFiles(path)
+	s.regroupResumes()
 	return s, nil
+}
+
+// regroupResumes runs once: Silo history had renamed its stop position, so
+// every Silo play was stored as stopping at 0 and no resume was ever grouped.
+// It clears those zeros and groups the stored plays again, oldest first.
+func (s *store) regroupResumes() {
+	const key = "regroup_resumes_v1"
+	if s.getState(key) != "" {
+		return
+	}
+	ctx := context.Background()
+	if _, err := s.db.ExecContext(ctx, `UPDATE plays SET end_position_s = NULL, percent_complete = NULL
+		WHERE source = 'silo' AND status = 'stopped' AND end_position_s = 0`); err != nil {
+		log.Printf("regroup resumes: %v", err)
+		return
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT id FROM plays WHERE source = 'silo' AND status = 'stopped' ORDER BY started_at, id`)
+	if err != nil {
+		log.Printf("regroup resumes: %v", err)
+		return
+	}
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if rows.Scan(&id) == nil {
+			ids = append(ids, id)
+		}
+	}
+	rows.Close()
+	if _, err := s.db.ExecContext(ctx, `UPDATE plays SET group_id = NULL WHERE source = 'silo' AND status = 'stopped'`); err != nil {
+		log.Printf("regroup resumes: %v", err)
+		return
+	}
+	for _, id := range ids {
+		s.finalizeGroup(ctx, id)
+	}
+	_ = s.setState(key, time.Now().UTC().Format(time.RFC3339))
+}
+
+// restrictDatabaseFiles makes the database readable by Siloscope's own user
+// only. It holds API keys (Silo, Unraid, Sonarr, Radarr), the SMTP password
+// and sign-in data, and SQLite creates files with the default 0644, which
+// lets anything else that can see the data folder read them. SQLite gives
+// the -wal and -shm files the main file's mode, so later ones follow.
+func restrictDatabaseFiles(path string) {
+	for _, name := range []string{path, path + "-wal", path + "-shm"} {
+		info, err := os.Stat(name)
+		if err != nil || info.Mode().Perm()&0o077 == 0 {
+			continue
+		}
+		if err := os.Chmod(name, 0o600); err != nil {
+			log.Printf("could not restrict %s to its owner: %v", name, err)
+		}
+	}
 }
 
 func (s *store) migrate() error {
@@ -489,9 +546,20 @@ func (s *store) addPlayEvent(ctx context.Context, playID int64, at time.Time, ki
 	_, _ = s.db.ExecContext(ctx, `INSERT INTO play_events (play_id, at, kind, position_s, detail) VALUES (?, ?, ?, ?, ?)`, playID, at.UnixMilli(), kind, positionValue, detailValue)
 }
 
+// A paused play that Silo expires and the viewer resumes later is a new
+// attempt, so attempts are grouped and counted once. resumeWindow is how long
+// after the previous attempt a resume still belongs to it, and resumeSlack
+// how far from where it stopped the resume may start.
+const (
+	resumeWindow = 48 * time.Hour
+	resumeSlack  = 180.0
+)
+
 // finalizeGroup assigns a stopped play to a resume group: the same account,
-// profile and item, the previous attempt unwatched and ended within 12 hours,
-// and this attempt starting near where that one stopped.
+// profile and item, the previous attempt unwatched and ended within
+// resumeWindow, and this attempt starting near where that one stopped. Where
+// the stop position is unknown, the previous start plus its watch time
+// stands in for it.
 func (s *store) finalizeGroup(ctx context.Context, playID int64) {
 	var accountID sql.NullInt64
 	var source, itemID, profileID sql.NullString
@@ -509,9 +577,9 @@ func (s *store) finalizeGroup(ctx context.Context, playID int64) {
 			WHERE id <> ? AND source = ? AND account_id = ? AND COALESCE(profile_id, '') = COALESCE(?, '') AND item_id = ?
 			  AND status = 'stopped' AND COALESCE(watched, 0) = 0
 			  AND ended_at BETWEEN ? AND ?
-			  AND ABS(COALESCE(end_position_s, 0) - ?) <= 120
+			  AND ABS(COALESCE(NULLIF(end_position_s, 0), COALESCE(start_position_s, 0) + played_s, 0) - ?) <= ?
 			ORDER BY ended_at DESC LIMIT 1`,
-			playID, source, accountID, profileID, itemID, startedAt-12*3600*1000, startedAt+60*1000, startPosition.Float64).Scan(&previousGroup)
+			playID, source, accountID, profileID, itemID, startedAt-resumeWindow.Milliseconds(), startedAt+60*1000, startPosition.Float64, resumeSlack).Scan(&previousGroup)
 		if previousGroup.Valid {
 			group = previousGroup.Int64
 		}

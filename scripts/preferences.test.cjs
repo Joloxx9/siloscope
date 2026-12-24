@@ -72,8 +72,10 @@ test("graph duration accepts only supported minute options", () => {
 });
 test("navigation order and history filter normalize and persist", () => {
   const value = preferences.normalize({ navOrder: ["settings", "bad", "settings"], historyFilter: "silo" });
-  assert.deepEqual(value.navOrder, ["settings", "system", "playing", "stats", "tasks", "subtitles", "library", "infrastructure"]);
+  assert.deepEqual(value.navOrder, ["settings", "system", "playing", "stats", "tasks", "requests", "subtitles", "library", "infrastructure"]);
   assert.equal(value.historyFilter, "silo");
+  const saved = ["system", "playing", "stats", "tasks", "subtitles", "library", "infrastructure", "settings"];
+  assert.deepEqual(preferences.normalize({ navOrder: saved }).navOrder, ["system", "playing", "stats", "tasks", "requests", "subtitles", "library", "infrastructure", "settings"]);
   assert.deepEqual(preferences.normalize({ navHidden: ["library", "settings", "bad", "library", "infrastructure"] }).navHidden, ["library", "infrastructure"]);
   assert.deepEqual(preferences.normalize({}).navHidden, []);
   assert.equal(preferences.normalize({ historyFilter: "bad" }).historyFilter, "all");
