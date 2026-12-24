@@ -243,7 +243,7 @@ const MonitorStats = (() => {
     // A finger lifted off the chart leaves the reading; tapping elsewhere clears it.
     chart.addEventListener("pointerleave", event => { if (event.pointerType === "mouse") clear(); });
     chart.addEventListener("pointerdown", () => pinTooltip(wrap, clear));
-    chart.setAttribute("aria-label", series.map(item => item.label).join(" i ") + " w czasie");
+    chart.setAttribute("aria-label", `Wykres: ${series.map(item => item.label).join(" · ")}`);
     wrap.append(dataTable(chart.getAttribute("aria-label"), ["Okres", ...series.map(item => item.label)],
       points.map(point => [bucketLabel(point.t, bucket, true), ...series.map(item => format(item.value(point)))])));
     return wrap;

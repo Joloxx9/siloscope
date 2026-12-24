@@ -810,7 +810,7 @@ function humanize(value) {
   if (knownLabels[normalized]) return knownLabels[normalized];
   return normalized
     .replace(/[_-]+/g, " ")
-    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+    .replace(/(^|[^\p{L}\p{N}])(\p{L})/gu, (_, before, letter) => before + letter.toUpperCase());
 }
 
 function sessionTitle(session) {
@@ -827,7 +827,8 @@ function sessionSubtitle(session) {
     return [`S${session.season_number} · E${session.episode_number}`, episodeName].filter(Boolean).join(" — ");
   }
   if (session.subtitle) return session.subtitle;
-  return humanize(session.media_type || "Media");
+  const kinds = { movie: "Film", episode: "Odcinek", series: "Serial" };
+  return kinds[session.media_type] || humanize(session.media_type || "Media");
 }
 
 function relativeTime(value) {
@@ -1268,7 +1269,7 @@ function createNodeCard(node) {
     elementWithClass(
       "span",
       "node-route-label",
-      `${PL.form(routed, ["strumień", "strumienie", "strumieni"])} ${node.type === "proxy" ? "wysyłane" : "wykonywane"}`,
+      `${PL.form(routed, ["strumień", "strumienie", "strumieni"])} ${node.type === "proxy" ? PL.form(routed, ["wysyłany", "wysyłane", "wysyłanych"]) : PL.form(routed, ["wykonywany", "wykonywane", "wykonywanych"])}`,
     ),
   );
 

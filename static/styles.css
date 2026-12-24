@@ -1243,7 +1243,7 @@ h2 {
   background: transparent;
   color: var(--primary);
 }
-.icon-select-sessions { --icon-source: url("/icons/x.svg"); }
+.icon-select-sessions { --icon-source: url("/icons/list-checks.svg"); }
 #playback-select[aria-pressed="true"] .icon-select-sessions { --icon-source: url("/icons/x.svg"); }
 #playback-select:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
 .playback-actions button:disabled { opacity: 0.5; cursor: default; }
@@ -2223,7 +2223,7 @@ body {
 .icon-power { --icon-source: url("/icons/power.svg"); }
 .server-power { margin: 0 0 20px; padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); display: grid; gap: 12px; }
 .server-power h3 { margin: 0; font-size: 16px; }
-.server-power .metric-detail { margin: 0; }
+.server-power .metric-detail { margin: 0; text-align: left; }
 .server-power-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .server-power-off { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
 .server-power .settings-restart-confirm { margin: 0; }
@@ -2992,3 +2992,7 @@ h2 {
 .stats-chart svg { overflow: visible; }
 :root[data-theme="contrast"] .stats-card, :root[data-theme="console"] .stats-card, :root[data-theme="matrix"] .stats-card,
 :root[data-theme="contrast"] .stats-tile[class*="stats-tile-"], :root[data-theme="console"] .stats-tile[class*="stats-tile-"], :root[data-theme="matrix"] .stats-tile[class*="stats-tile-"] { background: var(--surface); }
+
+/* Plus Jakarta Sans has a narrow space, which tight letter spacing closes further. */
+body { word-spacing: 0.08em; }
+button, select, input, textarea { word-spacing: inherit; }
