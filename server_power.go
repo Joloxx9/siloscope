@@ -17,10 +17,12 @@ import (
 	"time"
 )
 
-// Restarting or shutting down Silo from Settings. With nobody watching the
+// Restarting, shutting down or starting Silo from Settings. With nobody watching the
 // action runs after a short grace period. With viewers it waits a minute and
 // shows a countdown on every player every 15 seconds (Apple apps show an
 // admin message for 10 s, Android TV for 5 s, so notices do not pile up).
+// When Silo does not answer nobody can be watching, so the action still runs;
+// when only its session list fails, viewers are assumed.
 //
 // The container is restarted or stopped through the Unraid API: Silo's own
 // restart only exits the process and the Unraid template restarts the
@@ -36,7 +38,7 @@ var powerNotices = []int{60, 45, 30, 15, 5}
 
 type serverPower struct {
 	mu       sync.Mutex
-	action   string // restart | shutdown
+	action   string // restart | shutdown | start
 	phase    string // countdown | running | done | failed | cancelled
 	deadline time.Time
 	viewers  int
@@ -117,7 +119,7 @@ func (a *application) serverPowerStart(w http.ResponseWriter, r *http.Request) {
 	var input struct {
 		Action string `json:"action"`
 	}
-	if !decodeBroadcastInput(w, r, 1024, &input) || (input.Action != "restart" && input.Action != "shutdown") {
+	if !decodeBroadcastInput(w, r, 1024, &input) || (input.Action != "restart" && input.Action != "shutdown" && input.Action != "start") {
 		writeJSONError(w, http.StatusBadRequest, "Nieprawidłowe polecenie")
 		return
 	}
@@ -125,10 +127,17 @@ func (a *application) serverPowerStart(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusBadRequest, "Najpierw ustaw adres i klucz API Unraid w Połączeniach")
 		return
 	}
-	sessions, err := a.allLiveSessions(r.Context())
-	if err != nil {
-		writeJSONError(w, http.StatusBadGateway, "Nie udało się sprawdzić, czy ktoś ogląda")
-		return
+	var sessions []liveSession
+	viewers := false
+	if input.Action != "start" {
+		allowSlow(w, 30*time.Second)
+		var err error
+		sessions, err = a.allLiveSessions(r.Context())
+		viewers = len(sessions) > 0
+		if err != nil {
+			viewers = a.siloAnswers(r.Context())
+			log.Printf("server power: list sessions: %v (Silo answers: %t)", err, viewers)
+		}
 	}
 	p := &a.power
 	p.mu.Lock()
@@ -138,15 +147,24 @@ func (a *application) serverPowerStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	delay := powerIdleDelay
-	if len(sessions) > 0 {
+	if viewers {
 		delay = powerViewersDelay
+	}
+	phase := "countdown"
+	if input.Action == "start" {
+		phase, delay = "running", 0
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	p.action, p.phase, p.deadline, p.viewers, p.notified, p.message, p.updated, p.cancel =
-		input.Action, "countdown", time.Now().Add(delay), len(sessions), 0, "", time.Now(), cancel
+		input.Action, phase, time.Now().Add(delay), len(sessions), 0, "", time.Now(), cancel
 	p.mu.Unlock()
 	log.Printf("server power: %s in %s (%d viewers)", input.Action, delay, len(sessions))
-	go a.runServerPower(ctx, input.Action, len(sessions) > 0)
+	if input.Action == "start" {
+		cancel()
+		go a.performServerPower(input.Action)
+	} else {
+		go a.runServerPower(ctx, input.Action, viewers)
+	}
 	w.WriteHeader(http.StatusAccepted)
 	_ = json.NewEncoder(w).Encode(a.serverPowerView())
 }
@@ -241,7 +259,12 @@ func (a *application) runServerPower(ctx context.Context, action string, viewers
 	}
 	p.phase, p.updated = "running", time.Now()
 	p.mu.Unlock()
+	a.performServerPower(action)
+}
 
+// performServerPower runs the action through Unraid and records the outcome.
+func (a *application) performServerPower(action string) {
+	p := &a.power
 	err := a.unraidContainerAction(action)
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -253,9 +276,12 @@ func (a *application) runServerPower(ctx context.Context, action string, viewers
 	}
 	log.Printf("server power: %s done", action)
 	p.phase = "done"
-	if action == "shutdown" {
-		p.message = "Silo zostało wyłączone. Włączysz je w Unraid."
-	} else {
+	switch action {
+	case "shutdown":
+		p.message = "Silo zostało wyłączone. Włączysz je przyciskiem „Uruchom serwer”."
+	case "start":
+		p.message = "Silo działa."
+	default:
 		p.message = "Silo uruchomiło się ponownie."
 	}
 }
@@ -370,23 +396,24 @@ func (a *application) unraidContainerAction(action string) error {
 	if err != nil {
 		return err
 	}
-	mutation := `mutation($id: PrefixedID!) { docker { restart(id: $id) { state } } }`
-	if action == "shutdown" {
-		mutation = `mutation($id: PrefixedID!) { docker { stop(id: $id) { state } } }`
-	}
-	err = unraidGraphQL(ctx, mutation, map[string]any{"id": container.ID}, nil)
-	if err != nil && !errors.Is(err, errGatewayTimeout) {
-		return err
+	operation := map[string]string{"restart": "restart", "shutdown": "stop", "start": "start"}[action]
+	// Starting a container that already runs only waits for Silo to answer.
+	if action != "start" || container.State != "RUNNING" {
+		mutation := `mutation($id: PrefixedID!) { docker { ` + operation + `(id: $id) { state } } }`
+		err = unraidGraphQL(ctx, mutation, map[string]any{"id": container.ID}, nil)
+		if err != nil && !errors.Is(err, errGatewayTimeout) {
+			return err
+		}
 	}
 	// Wait for the container to reach the expected state.
 	for {
 		current, findErr := findSiloContainer(ctx)
-		if findErr == nil && ((action == "shutdown" && current.State != "RUNNING") || (action == "restart" && current.State == "RUNNING" && a.siloAnswers(ctx))) {
+		if findErr == nil && ((action == "shutdown" && current.State != "RUNNING") || (action != "shutdown" && current.State == "RUNNING" && a.siloAnswers(ctx))) {
 			return nil
 		}
 		select {
 		case <-ctx.Done():
-			return errors.New("Nie udało się potwierdzić, że kontener " + map[string]string{"restart": "wrócił", "shutdown": "się zatrzymał"}[action])
+			return errors.New("Nie udało się potwierdzić, że kontener " + map[string]string{"restart": "wrócił", "start": "działa", "shutdown": "się zatrzymał"}[action])
 		case <-time.After(3 * time.Second):
 		}
 	}

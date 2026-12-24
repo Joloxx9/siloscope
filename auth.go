@@ -469,6 +469,7 @@ func (auth *authService) finish(writer http.ResponseWriter, request *http.Reques
 }
 
 func (auth *authService) loginJSON(writer http.ResponseWriter, request *http.Request) {
+	allowSlow(writer, 30*time.Second) // Silo may hang, and the emergency hash is slow on a small CPU share
 	client := auth.clientAddress(request)
 	if !auth.byAddress.allow(client) {
 		writeJSONError(writer, http.StatusTooManyRequests, tooManyAttempts)
@@ -498,6 +499,7 @@ func (auth *authService) loginJSON(writer http.ResponseWriter, request *http.Req
 }
 
 func (auth *authService) secondFactorJSON(writer http.ResponseWriter, request *http.Request) {
+	allowSlow(writer, 30*time.Second) // Silo may hang, and the emergency hash is slow on a small CPU share
 	// Silo limits codes per account itself; Siloscope adds the address budget.
 	client := auth.clientAddress(request)
 	if !auth.byAddress.allow(client) {

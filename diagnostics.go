@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"time"
 )
 
 // Client error reports (crashes, hangs, manual reports) that Silo's apps upload.
@@ -92,6 +93,7 @@ func (a *application) downloadDiagnostic(w http.ResponseWriter, r *http.Request)
 		writeJSONError(w, http.StatusBadRequest, "Nieprawidłowy raport")
 		return
 	}
+	allowSlow(w, 30*time.Minute)
 	upstream := *a.config.siloURL
 	upstream.Path = strings.TrimRight(upstream.Path, "/") + diagnosticsPath + "/" + url.PathEscape(id) + "/download"
 	client := *a.client

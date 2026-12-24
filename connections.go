@@ -179,7 +179,9 @@ func (state *connectionState) merge(submitted map[string]*string) (map[string]st
 }
 
 // validate checks values the way startup will, so a save can never leave
-// Siloscope unable to start. It also asks Silo to accept the API key.
+// Siloscope unable to start. It also asks Silo to accept the API key. While
+// Silo is down, settings can still be saved as long as Silo's own address and
+// key stay the same.
 func (state *connectionState) validate(ctx context.Context, values map[string]string) error {
 	state.mu.Lock()
 	defer state.mu.Unlock()
@@ -230,7 +232,19 @@ func (state *connectionState) validate(ctx context.Context, values map[string]st
 	if enabled := strings.TrimSpace(os.Getenv("ARR_REPLACEMENTS_ENABLED")); cfg.libraryEnabled && enabled == "true" && len(cfg.arrConfigs) == 0 {
 		return errors.New("Configure Sonarr or Radarr before allowing replacements")
 	}
-	return checkSiloKey(ctx, cfg.siloURL, cfg.apiKey)
+	err = checkSiloKey(ctx, cfg.siloURL, cfg.apiKey)
+	if errors.Is(err, errSiloDown) {
+		unchanged := true
+		for _, key := range []string{"SILO_URL", "SILO_API_KEY"} {
+			if before, submitted := previous[key]; submitted && strings.TrimSpace(before) != values[key] {
+				unchanged = false
+			}
+		}
+		if unchanged {
+			return nil
+		}
+	}
+	return err
 }
 
 func validatePushContact(contact string) error {
@@ -241,10 +255,13 @@ func validatePushContact(contact string) error {
 	return nil
 }
 
+// errSiloDown marks a check that failed because Silo did not answer.
+var errSiloDown = errors.New("Silo is not answering")
+
 // checkSiloKey asks Silo for its build with the key: an administrator key
 // gets 200, anything else means the address or key is wrong.
 func checkSiloKey(ctx context.Context, base *url.URL, key string) error {
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 8*time.Second) // below the server's write limit
 	defer cancel()
 	target := *base
 	target.Path = strings.TrimRight(target.Path, "/") + "/api/v2/admin/system/build"
@@ -257,7 +274,7 @@ func checkSiloKey(ctx context.Context, base *url.URL, key string) error {
 	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	response, err := client.Do(request)
 	if err != nil {
-		return fmt.Errorf("Silo could not be reached at %s: %w", base.Redacted(), err)
+		return fmt.Errorf("%w at %s: %v", errSiloDown, base.Redacted(), err)
 	}
 	defer response.Body.Close()
 	_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 1<<20))
@@ -266,6 +283,8 @@ func checkSiloKey(ctx context.Context, base *url.URL, key string) error {
 		return nil
 	case http.StatusUnauthorized, http.StatusForbidden:
 		return errors.New("Silo rejected the API key; use an unscoped key of an enabled administrator")
+	case http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
+		return fmt.Errorf("%w: it returned %s", errSiloDown, response.Status)
 	default:
 		return fmt.Errorf("Silo answered %s; check the address", response.Status)
 	}

@@ -355,6 +355,7 @@ The **Nodes** tab shows Silo's remote stream nodes: transcode workers that conve
 - **System, Playing, Nodes:** choose which panels and details appear, reorder System panels, and set chart height and time range.
 - **Transcoder:** Silo's transcoding and 4K permissions, hardware acceleration, HDR tone mapping, buffering, throttling and playback routing.
 - **Restart:** see pending restart requirements and restart Silo after confirmation.
+- **Silo power:** restart, shut down or start the Silo container through Unraid, also while Silo itself is not answering.
 - **Notifications:** push alerts; see below.
 
 Display settings are saved per device.

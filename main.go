@@ -9,6 +9,7 @@ import (
 	"io"
 	"io/fs"
 	"log"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -318,7 +319,9 @@ func newApplication(cfg config) *application {
 		client: &http.Client{
 			Timeout: cfg.timeout,
 			Transport: &http.Transport{
-				Proxy:                 http.ProxyFromEnvironment,
+				Proxy: http.ProxyFromEnvironment,
+				// Without this a host that is off holds a request until its overall limit.
+				DialContext:           (&net.Dialer{Timeout: cfg.timeout, KeepAlive: 30 * time.Second}).DialContext,
 				MaxIdleConns:          4,
 				MaxIdleConnsPerHost:   2,
 				IdleConnTimeout:       60 * time.Second,
@@ -824,6 +827,14 @@ func securityHeaders(next http.Handler) http.Handler {
 		w.Header().Set("X-Frame-Options", "DENY")
 		next.ServeHTTP(w, r)
 	})
+}
+
+// allowSlow lets one request outlast the server's 10-second limits. Both
+// deadlines matter: a passed read deadline cancels the request's context.
+func allowSlow(w http.ResponseWriter, limit time.Duration) {
+	controller, deadline := http.NewResponseController(w), time.Now().Add(limit)
+	_ = controller.SetReadDeadline(deadline)
+	_ = controller.SetWriteDeadline(deadline)
 }
 
 func writeJSONError(w http.ResponseWriter, status int, message string) {

@@ -1,6 +1,6 @@
 "use strict";
 
-// Settings "Zasilanie Silo": restart or shut Silo down through Unraid, with
+// Settings "Zasilanie Silo": restart, shut down or start Silo through Unraid, with
 // an on-screen countdown for anyone watching (server_power.go).
 (() => {
   const root = document.getElementById("server-power");
@@ -22,7 +22,7 @@
   let tick;
   let error = "";
 
-  const names = { restart: "Restart serwera", shutdown: "Wyłączenie serwera" };
+  const names = { restart: "Restart serwera", shutdown: "Wyłączenie serwera", start: "Uruchomienie serwera" };
   const seconds = value => `${value} s`;
 
   function render() {
@@ -53,8 +53,8 @@
         break;
       }
       case "running":
-        title.textContent = state.action === "shutdown" ? "Wyłączanie…" : "Restartowanie…";
-        message.textContent = state.action === "shutdown" ? "Czekam, aż kontener się zatrzyma." : "Czekam, aż Silo znów odpowie.";
+        title.textContent = { shutdown: "Wyłączanie…", start: "Uruchamianie…" }[state.action] || "Restartowanie…";
+        message.textContent = state.action === "shutdown" ? "Czekam, aż kontener się zatrzyma." : state.action === "start" ? "Czekam, aż Silo odpowie." : "Czekam, aż Silo znów odpowie.";
         break;
       case "done":
         title.textContent = "Gotowe";
@@ -111,7 +111,7 @@
   async function ask(action) {
     chosen = action;
     const base = action === "shutdown"
-      ? "Wyłączyć Silo? Kontener zostanie zatrzymany i włączysz go z powrotem w Unraid."
+      ? "Wyłączyć Silo? Kontener zostanie zatrzymany i włączysz go z powrotem przyciskiem „Uruchom serwer”."
       : "Zrestartować Silo?";
     confirmText.textContent = `${base} Sprawdzam, czy ktoś ogląda…`;
     confirmWarning.hidden = true;
@@ -146,7 +146,11 @@
     confirmGo.focus();
   }
 
-  for (const button of buttons) button.addEventListener("click", () => void ask(button.dataset.power));
+  for (const button of buttons) button.addEventListener("click", () => {
+    if (button.dataset.power !== "start") return void ask(button.dataset.power);
+    confirmBox.hidden = true;
+    void post("/api/server/power", { action: "start" });
+  });
   confirmCancel.addEventListener("click", () => { confirmBox.hidden = true; });
   confirmGo.addEventListener("click", () => {
     confirmBox.hidden = true;
