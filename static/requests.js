@@ -18,6 +18,7 @@ const Requests = (() => {
   const status = document.getElementById("request-status");
   const list = document.getElementById("request-list");
   const more = document.getElementById("request-more");
+  const optionsDialog = document.getElementById("request-options");
   const settingsPanel = document.getElementById("request-settings");
   const settingsBody = document.getElementById("request-settings-body");
   const limitsPanel = document.getElementById("request-limits");
@@ -39,6 +40,13 @@ const Requests = (() => {
   let view = "needs_approval", counts = null, timer = null, listRequest = 0, nextCursor = "", filterTimer = null, listLoaded = false, activeDownloads = false;
   const users = new Map();
   const busy = new Set();
+  // Release dates by "movie:<tmdb>" or "series:<tmdb>", kept while the page is open.
+  const RELEASE_BATCH = 10;
+  const RELEASE_KEEP_MS = 6 * 60 * 60_000;
+  const releases = new Map();
+  const openReleases = new Set();
+  const cardRequests = new WeakMap();
+  let releasesLoading = false;
 
   function node(tag, className, text) {
     const element = document.createElement(tag);
@@ -166,6 +174,104 @@ const Requests = (() => {
     return seasons.length === 1 ? `Sezon ${seasons[0]}` : `Sezony ${seasons.join(", ")}`;
   }
 
+  // --- Release dates ---
+
+  function releaseKey(request) {
+    const kind = request.media_type === "series" ? "series" : "movie";
+    return Number.isSafeInteger(request.tmdb_id) && request.tmdb_id > 0 ? `${kind}:${request.tmdb_id}` : "";
+  }
+
+  function releaseDate(date) {
+    const at = date ? Date.parse(`${date}T00:00:00`) : NaN;
+    if (!Number.isFinite(at)) return "TBC";
+    return new Intl.DateTimeFormat((globalThis.I18N_LOCALE || "pl-PL"), { day: "numeric", month: "short", year: "numeric" }).format(at);
+  }
+
+  function releaseLine(tag, label, parts) {
+    const line = node(tag, "request-release-line");
+    line.append(node("span", "request-release-label", label), ...parts.map(part => node("strong", "", part)));
+    return line;
+  }
+
+  // The seasons asked for, or all of them when the whole series was.
+  function wantedSeasons(request, known) {
+    const wanted = (request.seasons || []).filter(Number.isFinite);
+    if (!wanted.length) return known;
+    return wanted.map(season => known.find(entry => entry.season === season) || { season });
+  }
+
+  function releaseBlock(request) {
+    const key = releaseKey(request);
+    const release = releases.get(key)?.value;
+    const series = request.media_type === "series";
+    const wrapper = node("div", "request-release");
+    const label = series ? "Premiera" : "Na streamingu";
+    if (!key) wrapper.append(releaseLine("p", label, ["TBC"]));
+    else if (!release) wrapper.append(releaseLine("p", label, ["…"]));
+    else if (release.state === "no_source") wrapper.append(releaseLine("p", label, ["wymaga połączenia z Radarr"]));
+    else if (release.state !== "ok") wrapper.append(releaseLine("p", label, ["nie udało się sprawdzić"]));
+    else if (!series) wrapper.append(releaseLine("p", label, [releaseDate(release.date)]));
+    else {
+      const seasons = wantedSeasons(request, release.seasons || []);
+      if (seasons.length < 2) {
+        const only = seasons[0];
+        wrapper.append(releaseLine("p", label, only ? [`S${only.season}`, releaseDate(only.date)] : ["TBC"]));
+        return wrapper;
+      }
+      // Closed, it shows what comes next: the nearest date, else an
+      // unannounced season, else the latest premiere.
+      const now = new Date();
+      const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+      const dated = seasons.filter(entry => entry.date).sort((a, b) => a.date.localeCompare(b.date));
+      const next = dated.find(entry => entry.date >= today) || seasons.find(entry => !entry.date) || dated.at(-1);
+      const details = node("details", "request-release-seasons");
+      details.open = openReleases.has(request.id);
+      details.addEventListener("toggle", () => { if (details.open) openReleases.add(request.id); else openReleases.delete(request.id); });
+      const rows = node("ul", "request-release-list");
+      rows.append(...seasons.map(entry => releaseLine("li", `Sezon ${entry.season}`, [releaseDate(entry.date)])));
+      details.append(releaseLine("summary", "Premiery sezonów", [`S${next.season}`, releaseDate(next.date)]), rows);
+      wrapper.append(details);
+    }
+    return wrapper;
+  }
+
+  function refreshReleaseBlocks(keys) {
+    for (const item of list.children) {
+      const request = cardRequests.get(item);
+      if (request && keys.has(releaseKey(request))) item.querySelector(".request-release")?.replaceWith(releaseBlock(request));
+    }
+  }
+
+  // Fetches the dates still missing for the cards on the page, a few titles
+  // at a time so the first ones show up quickly.
+  async function loadReleases() {
+    if (releasesLoading) return;
+    releasesLoading = true;
+    const tried = new Set();
+    try {
+      for (;;) {
+        const missing = [...new Set([...list.children].map(item => releaseKey(cardRequests.get(item) || {})))]
+          .filter(key => key && !tried.has(key) && !(releases.get(key)?.until > Date.now())).slice(0, RELEASE_BATCH);
+        if (!missing.length || section.hidden) return;
+        for (const key of missing) tried.add(key);
+        let titles = {};
+        try {
+          const response = await fetch(`/api/requests/releases?titles=${missing.join(",")}`, { cache: "no-store", signal: AbortSignal.timeout(50_000) });
+          if (response.ok) titles = (await response.json()).titles || {};
+        } catch {
+          // Shown as failed below; the next list refresh tries again.
+        }
+        for (const key of missing) {
+          const value = titles[key] || { state: "failed" };
+          releases.set(key, { value, until: Date.now() + (value.state === "ok" ? RELEASE_KEEP_MS : 60_000) });
+        }
+        refreshReleaseBlocks(new Set(missing));
+      }
+    } finally {
+      releasesLoading = false;
+    }
+  }
+
   function downloadBlock(download) {
     if (!download) return null;
     const wrapper = node("div", "request-download");
@@ -216,6 +322,7 @@ const Requests = (() => {
   function requestCard(request) {
     const item = node("li", "request-card");
     item.dataset.id = request.id;
+    cardRequests.set(item, request);
     const poster = node("div", "request-poster");
     if (request.poster_url) {
       const image = node("img", "");
@@ -245,7 +352,7 @@ const Requests = (() => {
       request.source === "watchlist" && "z listy do obejrzenia",
       ago(request.created_at),
     ].filter(Boolean);
-    body.append(dotted("metric-detail request-meta", meta));
+    body.append(dotted("metric-detail request-meta", meta), releaseBlock(request));
 
     const progress = seasonProgress(request);
     if (progress) body.append(progress);
@@ -356,6 +463,7 @@ const Requests = (() => {
       nextCursor = value.page?.has_more ? value.page.next_cursor || "" : "";
       more.hidden = !nextCursor;
       listLoaded = true;
+      void loadReleases();
       const shown = list.children.length;
       const filtered = params.has("media_type") || params.has("requested_by_user_id") || params.has("q");
       status.textContent = shown === 0 ? (filtered ? "Żadna prośba nie pasuje do filtrów." : view === "needs_approval" ? "Nic nie czeka na akceptację." : "Brak próśb w tym widoku.")
@@ -617,6 +725,12 @@ const Requests = (() => {
     filterTimer = window.setTimeout(() => void loadList(false), 400);
   });
   more.addEventListener("click", () => void loadList(true));
+  document.getElementById("request-options-open").addEventListener("click", () => {
+    optionsDialog.showModal();
+    if (settingsPanel.open) void loadSettings();
+    else settingsPanel.open = true;
+  });
+  document.getElementById("request-options-close").addEventListener("click", () => optionsDialog.close());
   settingsPanel.addEventListener("toggle", () => { if (settingsPanel.open) void loadSettings(); });
   limitsPanel.addEventListener("toggle", async () => {
     if (!limitsPanel.open) return;

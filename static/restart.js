@@ -93,6 +93,7 @@
     }
     // The countdown in "Zasilanie Silo" asks for confirmation itself.
     if (window.ServerPower) {
+      if (!await window.SettingsMenu.open("server")) return;
       window.ServerPower.start("restart");
       document.getElementById("server-power")?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;

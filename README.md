@@ -355,7 +355,7 @@ The **Nodes** tab shows Silo's remote stream nodes: transcode workers that conve
 - **System, Playing, Nodes:** choose which panels and details appear, reorder System panels, and set chart height and time range.
 - **Transcoder:** Silo's transcoding and 4K permissions, hardware acceleration, HDR tone mapping, buffering, throttling and playback routing.
 - **Restart:** see pending restart requirements and restart Silo after confirmation.
-- **Silo power:** restart, shut down or start the Silo container through Unraid, also while Silo itself is not answering.
+- **Server and power:** restart, shut down or start the Silo container through Unraid, also while Silo itself is not answering.
 - **Backup:** download the database, or restore it from such a file. Siloscope then restarts and you sign in again; the replaced database stays in the data folder as `siloscope.db.before-restore`. The file holds saved API keys and passwords, so keep it private. It does not hold posters, push subscriptions, the replacement journal, or anything set in the container environment. Needs sign-in to be on.
 - **Notifications:** push alerts; see below.
 
@@ -435,12 +435,20 @@ Appearance to scale card text and spacing. Both are off by default, saved per
 device, and independently switchable. End times are hidden for paused sessions
 or unknown duration/position and are estimates based on the latest playback poll.
 
+### Requests: release dates
+
+Each request shows when its title reaches streaming, or **TBC** when no date is
+announced. Films use Radarr's digital release date, so set `RADARR_URL` and
+`RADARR_API_KEY`; the Library can stay off. Series use the season premieres Silo
+reads from TMDB, which needs requests to be enabled in Silo; several seasons fold
+into one line. Dates are kept for 12 hours.
+
 ### Library: find and replace media
 
 **Library** is off by default. Set `LIBRARY_ENABLED=true` and configure Sonarr
 or Radarr to show its tab and enable its API. With `LIBRARY_ENABLED=false`
-(or unset), the tab is hidden, Library API requests return `404`, and Arr
-settings are ignored. Existing replacement data is left untouched.
+(or unset), the tab is hidden, Library API requests return `404`, and Radarr is
+used only for the release dates in Requests. Existing replacement data is left untouched.
 Recreate the container after changing this environment setting.
 
 **Library** searches titles already managed by Sonarr or Radarr; it does not add new titles. Search is available without enabling replacements.

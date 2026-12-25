@@ -239,3 +239,34 @@ const Jobs = (() => {
   schedule();
   return { refresh };
 })();
+
+// The Tasks view holds three separate lists; buttons under the heading switch
+// between them, so none sits at the bottom of another.
+(() => {
+  const bar = document.getElementById("task-tabs");
+  const sections = [...document.querySelectorAll("[data-task-tab]")];
+  if (!bar || !sections.length) return;
+  const names = { active: "Aktywne", trickplay: "Trickplay", diagnostics: "Raporty błędów" };
+  const buttons = sections.map(section => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.setAttribute("role", "tab");
+    button.textContent = names[section.dataset.taskTab];
+    button.addEventListener("click", () => {
+      show(section.dataset.taskTab);
+      button.focus();
+    });
+    return button;
+  });
+  function show(key) {
+    sections.forEach((section, index) => {
+      const selected = section.dataset.taskTab === key;
+      section.classList.toggle("is-other-tab", !selected);
+      buttons[index].className = selected ? "request-view active" : "request-view";
+      buttons[index].setAttribute("aria-selected", String(selected));
+      if (selected) section.querySelector(".section-heading").after(bar);
+    });
+  }
+  bar.append(...buttons);
+  show("active");
+})();

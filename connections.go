@@ -61,7 +61,7 @@ var connectionFields = []connectionField{
 	{Key: "LIBRARY_ENABLED", Group: "Biblioteka", Label: "Pokaż Bibliotekę", Kind: "bool", Help: "Wyszukiwanie i podmiana plików przez Sonarr i Radarr."},
 	{Key: "SONARR_URL", Group: "Biblioteka", Label: "Adres Sonarr", Kind: "url", Placeholder: "http://sonarr:8989"},
 	{Key: "SONARR_API_KEY", Group: "Biblioteka", Label: "Klucz API Sonarr", Kind: "secret"},
-	{Key: "RADARR_URL", Group: "Biblioteka", Label: "Adres Radarr", Kind: "url", Placeholder: "http://radarr:7878"},
+	{Key: "RADARR_URL", Group: "Biblioteka", Label: "Adres Radarr", Kind: "url", Placeholder: "http://radarr:7878", Help: "Podaje też Prośbom daty premier filmów na streamingu, nawet gdy Biblioteka jest ukryta."},
 	{Key: "RADARR_API_KEY", Group: "Biblioteka", Label: "Klucz API Radarr", Kind: "secret"},
 	{Key: "ARR_REPLACEMENTS_ENABLED", Group: "Biblioteka", Label: "Zezwól na podmianę plików", Kind: "bool", Help: "Pozwala Bibliotece usunąć plik i wyszukać zamiennik."},
 	{Key: "UNRAID_URL", Group: "Unraid", Label: "Adres Unraid", Kind: "url", Placeholder: "https://192.168.1.10", Help: "Do restartu i wyłączania Silo z Ustawień. Certyfikat samopodpisany jest akceptowany."},

@@ -371,8 +371,10 @@
   }
 
   // Groups with their own forms instead of display preferences.
-  const formGroups = new Set(["connections", "transcoder", "notifications"]);
-  for (const [key, definition] of Object.entries({ connections: { label: "Połączenia" }, appearance: { label: "Wygląd i język" }, ...model.groups, navigation: { label: "Nawigacja" }, transcoder: { label: "Transkoder" }, notifications: { label: "Powiadomienia" } })) {
+  // Cards that are part of the page: their menu entry shows them in the editor.
+  const pagePanels = new Map([...editor.querySelectorAll("[data-settings-panel]")].map(panel => [panel.dataset.settingsPanel, panel]));
+  const formGroups = new Set(["connections", "transcoder", "notifications", "server", "account", "backup"]);
+  for (const [key, definition] of Object.entries({ server: { label: "Serwer i zasilanie" }, connections: { label: "Połączenia" }, account: { label: "Konto i logowanie" }, backup: { label: "Kopia zapasowa" }, appearance: { label: "Wygląd i język" }, ...model.groups, navigation: { label: "Nawigacja" }, transcoder: { label: "Transkoder" }, notifications: { label: "Powiadomienia" } })) {
     const button = make("button", "settings-menu-item");
     button.type = "button";
     const arrow = make("span", "", "\u203a");
@@ -381,6 +383,7 @@
     button.dataset.group = key;
     button.addEventListener("click", () => {
       activeGroup = key;
+      for (const [name, panel] of pagePanels) panel.hidden = name !== key;
       menu.hidden = true;
       editor.hidden = false;
       const heading = document.getElementById("settings-group-heading");
@@ -390,24 +393,37 @@
       if (key === "connections") ConnectionSettings.open(options, status);
       else if (key === "transcoder") TranscoderSettings.open(options, status);
       else if (key === "notifications") NotificationSettings.open(options, status);
-      else renderOptions();
+      else if (pagePanels.has(key)) {
+        options.replaceChildren();
+        status.textContent = "";
+        if (key === "server") window.ServerPower?.refresh();
+      } else renderOptions();
       heading.focus();
     });
     menu.append(button);
   }
-  document.getElementById("settings-back").addEventListener("click", async () => {
+  // Signing out and the Silo launch secret exist only while sign-in is on.
+  const accountButton = menu.querySelector('[data-group="account"]');
+  const accountCards = [...pagePanels.get("account").children];
+  const showAccount = () => { accountButton.hidden = accountCards.every(card => card.hidden); };
+  for (const card of accountCards) new MutationObserver(showAccount).observe(card, { attributes: true, attributeFilter: ["hidden"] });
+  showAccount();
+
+  // Returns to the menu; false when the open form has to stay.
+  async function closeGroup() {
+    if (!activeGroup) return true;
     if (activeGroup === "notifications") {
-      if (!await NotificationSettings.canLeave() || activeGroup !== "notifications") return;
+      if (!await NotificationSettings.canLeave() || activeGroup !== "notifications") return false;
       NotificationSettings.leave();
       status.textContent = "";
     }
     if (activeGroup === "connections") {
-      if (!ConnectionSettings.canLeave()) return;
+      if (!ConnectionSettings.canLeave()) return false;
       ConnectionSettings.leave();
       status.textContent = "";
     }
     if (activeGroup === "transcoder") {
-      if (!TranscoderSettings.canLeave()) return;
+      if (!TranscoderSettings.canLeave()) return false;
       TranscoderSettings.leave();
       status.textContent = "";
     }
@@ -415,8 +431,19 @@
     menu.hidden = false;
     menu.querySelector(`[data-group="${activeGroup}"]`).focus();
     activeGroup = null;
+    for (const panel of pagePanels.values()) panel.hidden = true;
     document.getElementById("reset-settings").hidden = false;
-  });
+    return true;
+  }
+  document.getElementById("settings-back").addEventListener("click", () => void closeGroup());
+  window.SettingsMenu = {
+    async open(key) {
+      if (activeGroup === key) return true;
+      if (!await closeGroup()) return false;
+      menu.querySelector(`[data-group="${key}"]`).click();
+      return true;
+    },
+  };
   document.getElementById("reset-settings").addEventListener("click", () => {
     preferences = model.normalize(null);
     commit();

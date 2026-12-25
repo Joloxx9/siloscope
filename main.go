@@ -112,6 +112,7 @@ type application struct {
 	connections   *connectionState
 	power         serverPower
 	backups       backupState
+	releases      releaseCache
 }
 
 func main() {
@@ -279,6 +280,9 @@ func loadConfig() (config, error) {
 		if err != nil {
 			return config{}, err
 		}
+	} else if arrConfigs, err = loadArrConfig(); err != nil {
+		// Radarr still gives release dates to Requests without the Library.
+		log.Print("Sonarr and Radarr are not used: ", err)
 	}
 	ifdURL, ifdKey, err := loadIFDConfig()
 	if err != nil {
@@ -418,6 +422,7 @@ func (a *application) routes() http.Handler {
 	mux.HandleFunc("GET /api/requests/summary", a.requestsSummaryJSON)
 	mux.HandleFunc("GET /api/requests/settings", a.requestSettingsJSON)
 	mux.HandleFunc("PUT /api/requests/settings", a.requestSettingsJSON)
+	mux.HandleFunc("GET /api/requests/releases", a.requestReleasesJSON)
 	mux.HandleFunc("GET /api/requests/users", a.requestUsersJSON)
 	mux.HandleFunc("GET /api/requests/users/{user}/limit", a.requestUserLimitJSON)
 	mux.HandleFunc("PUT /api/requests/users/{user}/limit", a.requestUserLimitJSON)

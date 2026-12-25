@@ -379,9 +379,9 @@ h1 {
 .library-series-heading h3 { margin: 0; font-size: 18px; overflow-wrap: anywhere; }
 .library-operation-heading { margin-top: 32px; }
 .library-operation-heading h3 { font-size: 18px; }
-#replacement-dialog, #broadcast-dialog { max-width: min(480px, calc(100% - 32px)); max-height: calc(100% - 48px); padding: 24px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); overflow-wrap: anywhere; line-height: 1.5; }
-#replacement-dialog::backdrop, #broadcast-dialog::backdrop { background: rgb(0 0 0 / 0.65); }
-#replacement-dialog h2, #broadcast-dialog h2 { font-size: 22px; margin-top: 0; }
+#replacement-dialog, #broadcast-dialog, #request-options { max-width: min(480px, calc(100% - 32px)); max-height: calc(100% - 48px); padding: 24px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); overflow-wrap: anywhere; line-height: 1.5; }
+#replacement-dialog::backdrop, #broadcast-dialog::backdrop, #request-options::backdrop { background: rgb(0 0 0 / 0.65); }
+#replacement-dialog h2, #broadcast-dialog h2, #request-options h2 { font-size: 22px; margin-top: 0; }
 .dialog-actions { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin-inline: -24px; }
 .dialog-actions .settings-command { width: 100%; min-width: 0; margin: 0; padding: 10px 4px; white-space: normal; text-align: center; justify-content: center; }
 .dialog-actions button:focus:not(:focus-visible) { outline: none; }
@@ -2566,12 +2566,12 @@ h3 { letter-spacing: -0.01em; }
 .stats-tile-value { font-weight: 750; letter-spacing: -0.03em; }
 .stats-tile { padding: 16px 18px; }
 
-#replacement-dialog, #broadcast-dialog {
+#replacement-dialog, #broadcast-dialog, #request-options {
   border-color: var(--card-border);
   border-radius: 24px;
   box-shadow: 0 30px 80px rgb(0 0 0 / 0.55);
 }
-#replacement-dialog::backdrop, #broadcast-dialog::backdrop { background: rgb(0 0 0 / 0.55); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+#replacement-dialog::backdrop, #broadcast-dialog::backdrop, #request-options::backdrop { background: rgb(0 0 0 / 0.55); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 
 /* ---- Tab bar (phones and tablets) ---- */
 .tab-list {
@@ -2996,3 +2996,26 @@ h2 {
 /* Plus Jakarta Sans has a narrow space, which tight letter spacing closes further. */
 body { word-spacing: 0.08em; }
 button, select, input, textarea { word-spacing: inherit; }
+
+/* Settings opened with a button: the request options and the Tasks tabs. */
+#request-options { width: min(620px, calc(100% - 32px)); max-width: none; }
+#request-options .request-panel { box-shadow: none; }
+#request-options .dialog-actions { grid-template-columns: 1fr; margin: 16px 0 0; }
+.request-toolbar.request-toolbar { grid-column: 3; justify-self: end; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 14px; }
+#request-options .request-number-row { grid-template-columns: 1fr; }
+@media (max-width: 599px) { #request-options { padding: 18px 14px; } #request-options-open span:last-child { display: none; } }
+[data-task-tab][data-task-tab] { margin-top: 0; padding-top: 0; border-top: 0; }
+[data-task-tab].is-other-tab { display: none; }
+.settings-menu-item[hidden] { display: none; }
+
+/* Release dates on request cards. */
+.request-release-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 0; font-size: 13px; }
+.request-release-label { color: var(--muted); }
+.request-release-line strong { font-weight: 650; font-variant-numeric: tabular-nums; }
+.request-release-seasons > summary { position: relative; width: fit-content; max-width: 100%; padding-right: 22px; cursor: pointer; list-style: none; }
+.request-release-seasons > summary::-webkit-details-marker { display: none; }
+.request-release-seasons > summary::after { content: ""; position: absolute; right: 0; top: 2px; width: 15px; height: 15px; background: var(--muted); -webkit-mask: url("/icons/chevron-down.svg") center / contain no-repeat; mask: url("/icons/chevron-down.svg") center / contain no-repeat; }
+.request-release-seasons[open] > summary::after { transform: rotate(180deg); }
+.request-release-seasons > summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
+.request-release-list { display: grid; gap: 4px; max-width: 280px; max-height: 180px; margin: 8px 0 2px; padding: 0; overflow-y: auto; list-style: none; }
+.request-release-list .request-release-line { justify-content: space-between; }

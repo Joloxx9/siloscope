@@ -39,7 +39,7 @@
     }
     if (!state.unraid) {
       title.textContent = "Niedostępne";
-      message.textContent = "Ustaw adres i klucz API Unraid w Połączeniach poniżej.";
+      message.textContent = "Ustaw adres i klucz API Unraid w Ustawieniach › Połączenia.";
       return;
     }
     const name = names[state.action] || "";
@@ -158,7 +158,7 @@
   });
   cancel.addEventListener("click", () => void post("/api/server/power/cancel"));
 
-  window.ServerPower = { start: action => void ask(action) };
+  window.ServerPower = { start: action => void ask(action), refresh: () => void refresh() };
 
   const section = document.querySelector('.settings-section[data-view="settings"]');
   const refreshIfShown = () => { if (section && !section.hidden) void refresh(); };
