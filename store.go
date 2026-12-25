@@ -300,8 +300,9 @@ func init() {
 }
 
 type store struct {
-	db *sql.DB
-	mu sync.Mutex // serializes multi-statement writes (account/person merges)
+	path string
+	db   *sql.DB
+	mu   sync.Mutex // serializes multi-statement writes (account/person merges)
 }
 
 // openStore opens Siloscope's single database: playback history, people,
@@ -317,7 +318,7 @@ func openStore(path string) (*store, error) {
 	}
 	// One connection keeps memory low and makes SQLite's single writer explicit.
 	db.SetMaxOpenConns(1)
-	s := &store{db: db}
+	s := &store{path: path, db: db}
 	if err := s.migrate(); err != nil {
 		db.Close()
 		return nil, err

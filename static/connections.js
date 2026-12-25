@@ -22,8 +22,8 @@ window.ConnectionSettings = (() => {
     return payload;
   }
 
-  async function waitForRestart(status) {
-    status.textContent = "Zapisano. Restartowanie Siloscope…";
+  async function waitForRestart(status, message = "Zapisano. Restartowanie Siloscope…") {
+    status.textContent = message;
     await new Promise(resolve => setTimeout(resolve, 1500));
     for (let attempt = 0; attempt < 60; attempt += 1) {
       try {
@@ -203,6 +203,7 @@ window.ConnectionSettings = (() => {
   }
 
   return {
+    waitForRestart,
     open: (container, status) => render(container, status),
     setup: (container, status) => render(container, status, { setup: true }),
     canLeave: () => !saving,

@@ -326,7 +326,7 @@ func (state *connectionState) restart(before func()) {
 		if err != nil {
 			executable = os.Args[0]
 		}
-		log.Print("restarting to apply connection settings")
+		log.Print("restarting to apply saved changes")
 		if err := syscall.Exec(executable, os.Args, state.environment); err != nil {
 			log.Fatalf("restart failed: %v", err)
 		}

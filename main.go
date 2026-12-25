@@ -111,6 +111,7 @@ type application struct {
 	metrics       *metricRecorder
 	connections   *connectionState
 	power         serverPower
+	backups       backupState
 }
 
 func main() {
@@ -125,6 +126,9 @@ func main() {
 	var database *store
 	var err error
 	if databasePath != "" {
+		if err := applyPendingRestore(databasePath); err != nil {
+			log.Fatal("the restored database could not be put in place: ", err)
+		}
 		// One database holds everything Siloscope records.
 		if database, err = openStore(databasePath); err != nil {
 			log.Fatal("database could not be opened: ", err, unwritableDirectoryHint(filepath.Dir(databasePath)))
@@ -388,6 +392,8 @@ func (a *application) routes() http.Handler {
 	mux.HandleFunc("GET /api/connections", a.connectionsJSON)
 	mux.HandleFunc("PUT /api/connections", a.connectionsJSON)
 	mux.HandleFunc("POST /api/connections/adopt", a.adoptConnections)
+	mux.HandleFunc("GET /api/backup", a.downloadBackup)
+	mux.HandleFunc("POST /api/backup/restore", a.restoreBackup)
 	mux.HandleFunc("GET /api/activity", a.activityJSON)
 	mux.HandleFunc("GET /api/people", a.peopleJSON)
 	mux.HandleFunc("GET /api/library-usage", a.libraryUsageJSON)

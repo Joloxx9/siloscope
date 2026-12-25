@@ -174,7 +174,7 @@ Deploy the stack. Apply later configuration changes with **Update the stack**.
 
 #### Preserve existing data
 
-Keep `/data` writable and persistent to retain history, notifications, and replacement records. Back it up securely. **Do not delete the volume or run `docker compose down -v` during updates.**
+Keep `/data` writable and persistent to retain history, notifications, and replacement records. Back it up securely: **Settings → Backup** downloads the database. **Do not delete the volume or run `docker compose down -v` during updates.**
 
 When moving or renaming a stack, reuse its existing volume. For example:
 
@@ -356,6 +356,7 @@ The **Nodes** tab shows Silo's remote stream nodes: transcode workers that conve
 - **Transcoder:** Silo's transcoding and 4K permissions, hardware acceleration, HDR tone mapping, buffering, throttling and playback routing.
 - **Restart:** see pending restart requirements and restart Silo after confirmation.
 - **Silo power:** restart, shut down or start the Silo container through Unraid, also while Silo itself is not answering.
+- **Backup:** download the database, or restore it from such a file. Siloscope then restarts and you sign in again; the replaced database stays in the data folder as `siloscope.db.before-restore`. The file holds saved API keys and passwords, so keep it private. It does not hold posters, push subscriptions, the replacement journal, or anything set in the container environment. Needs sign-in to be on.
 - **Notifications:** push alerts; see below.
 
 Display settings are saved per device.
