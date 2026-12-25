@@ -8,6 +8,7 @@
   const summary = document.getElementById("trickplay-summary");
   const scanButton = document.getElementById("trickplay-scan");
   const scanStatus = document.getElementById("trickplay-scan-status");
+  const retryAll = document.getElementById("trickplay-retry-all");
   const status = document.getElementById("trickplay-status");
   const problems = document.getElementById("trickplay-problems");
   if (!section || !libraries) return;
@@ -16,7 +17,8 @@
   const SIDECARS = { sidecar_stale: "plik .trickplay/.bif jest od innej wersji wideo", sidecar_invalid: "plik .trickplay/.bif jest uszkodzony", awaiting_sidecar: "czeka na plik .trickplay/.bif" };
   let timer = 0;
   let loading = false;
-  const queued = new Set();
+  let shown = [];
+  let retryingAll = false;
 
   function node(tag, className, text) {
     const element = document.createElement(tag);
@@ -95,31 +97,64 @@
     return row;
   }
 
+  async function regenerate(id) {
+    const response = await fetch(`/api/trickplay/items/${encodeURIComponent(id)}/regenerate`, { method: "POST", headers: { "Content-Type": "application/json", "X-Siloscope-Settings": "1" }, body: "{}" });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.error || "Nie udało się ponowić");
+  }
+
+  // A message about the user's own action outlives the next refresh.
+  function say(message) {
+    status.textContent = message;
+    status.dataset.sticky = "1";
+  }
+
   function retryButton(id, title) {
     const actions = node("div", "subtitle-actions");
-    const retry = node("button", "settings-command subtitle-action", queued.has(id) ? "W kolejce" : "Ponów generowanie");
+    const retry = node("button", "settings-command subtitle-action", "Ponów generowanie");
     retry.type = "button";
-    retry.disabled = queued.has(id);
+    retry.disabled = retryingAll;
     retry.addEventListener("click", async () => {
       retry.disabled = true;
       retry.textContent = "Wysyłanie…";
       try {
-        const response = await fetch(`/api/trickplay/items/${encodeURIComponent(id)}/regenerate`, { method: "POST", headers: { "Content-Type": "application/json", "X-Siloscope-Settings": "1" }, body: "{}" });
-        const payload = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(payload.error || "Nie udało się ponowić");
-        queued.add(id);
-        retry.textContent = "W kolejce";
-        status.textContent = `${title}: ponowiono generowanie. Silo zrobi to przed resztą kolejki.`;
+        await regenerate(id);
+        say(`${title}: ponowiono generowanie. Silo zrobi to przed resztą kolejki.`);
       } catch (error) {
-        retry.disabled = false;
-        retry.textContent = "Ponów generowanie";
-        status.textContent = error.message;
+        say(error.message);
       }
+      void load();
     });
     actions.append(retry);
     return actions;
-    return row;
   }
+
+  // What to send to Silo to redo only the failing files of these items.
+  function retryTargets(items) {
+    const ids = items.flatMap(item => item.type === "series" && item.files.every(file => file.item_id) ? item.files.map(file => file.item_id) : [item.id]);
+    return [...new Set(ids)];
+  }
+
+  retryAll.addEventListener("click", async () => {
+    const ids = retryTargets(shown);
+    retryingAll = true;
+    retryAll.disabled = true;
+    let done = 0;
+    let failures = 0;
+    for (const id of ids) {
+      retryAll.textContent = `Wysyłanie ${done + 1} z ${ids.length}`;
+      try {
+        await regenerate(id);
+      } catch {
+        failures++;
+      }
+      done++;
+    }
+    say(failures ? `Ponowiono ${ids.length - failures} z ${ids.length}. Reszty Silo nie przyjęło: użyj przycisku przy pliku, żeby zobaczyć powód.` : `Ponowiono generowanie: ${ids.length}. Silo zrobi to przed resztą kolejki.`);
+    retryingAll = false;
+    retryAll.disabled = false;
+    void load();
+  });
 
   function renderScan(scan) {
     scanButton.disabled = scan.running;
@@ -129,6 +164,12 @@
     else if (scan.finished_at) scanStatus.textContent = `Sprawdzono ${new Date(scan.finished_at).toLocaleString((globalThis.I18N_LOCALE || "pl-PL"), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`;
     else scanStatus.textContent = "";
     const items = scan.items || [];
+    shown = items;
+    if (!retryingAll) {
+      const targets = retryTargets(items).length;
+      retryAll.hidden = !targets;
+      retryAll.textContent = `Ponów wszystkie (${targets})`;
+    }
     problems.replaceChildren(...items.map(problemRow));
     if (!scan.running && scan.finished_at && !scan.error && !items.length) problems.replaceChildren(node("li", "metric-detail", "Nie znaleziono plików z błędami"));
     if (!scan.running && scan.finished_at && !scan.error) {
@@ -158,14 +199,12 @@
 
   scanButton.addEventListener("click", async () => {
     scanButton.disabled = true;
-    queued.clear();
+    status.dataset.sticky = "";
     try {
       const response = await fetch("/api/trickplay/scan", { method: "POST", headers: { "Content-Type": "application/json", "X-Siloscope-Settings": "1" }, body: "{}" });
       if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || "Nie udało się rozpocząć szukania");
-      status.dataset.sticky = "";
     } catch (error) {
-      status.textContent = error.message;
-      status.dataset.sticky = "1";
+      say(error.message);
     }
     void load();
   });

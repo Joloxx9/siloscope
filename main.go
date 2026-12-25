@@ -113,6 +113,7 @@ type application struct {
 	power         serverPower
 	backups       backupState
 	releases      releaseCache
+	trickplay     *trickplayScanner
 }
 
 func main() {
@@ -223,6 +224,8 @@ func main() {
 	go app.runActivity(ctx)
 	go app.keepSiloEmailCopy()
 	go app.runLibraryUsage(ctx)
+	app.loadTrickplayMemo()
+	go app.runTrickplayWatch(ctx)
 	if app.store != nil {
 		go newSiloIngester(app, app.store).run(ctx)
 		go app.sampleStreams(ctx)
@@ -339,6 +342,7 @@ func newApplication(cfg config) *application {
 		cache:     proxyCache{entries: make(map[string]cacheEntry)},
 		siloPacer: newRequestPacer(siloRequestsPerSecond, siloBurst),
 		processes: &processSampler{procDir: cfg.hostProcDir},
+		trickplay: &trickplayScanner{state: trickplayScanState{Items: []trickplayProblemItem{}}},
 	}
 	if cfg.hostNetworkStatsDir != "" || cfg.hostProcDir != "" {
 		app.network = &hostNetworkSampler{procDir: cfg.hostProcDir, statsDir: cfg.hostNetworkStatsDir}
