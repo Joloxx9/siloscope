@@ -1,8 +1,82 @@
 "use strict";
 
-// English text for Siloscope, keyed by the Polish source text. Generated from
-// the Polish strings in the code; "{0}" marks a value filled in at runtime.
-const I18N_EN = {
+// English text for Siloscope, keyed by the Polish source text; "{0}" marks a
+// value filled in at runtime. Every language file holds the same keys.
+const I18N_TEXT = {
+ "plurals": {
+  "adres": [
+   "address",
+   "addresses"
+  ],
+  "dzień": [
+   "day",
+   "days"
+  ],
+  "ekranie": [
+   "screen",
+   "screens"
+  ],
+  "godzina": [
+   "hour",
+   "hours"
+  ],
+  "miesiąc": [
+   "month",
+   "months"
+  ],
+  "min": [
+   "min",
+   "min"
+  ],
+  "odcinek": [
+   "episode",
+   "episodes"
+  ],
+  "odtworzenie": [
+   "play",
+   "plays"
+  ],
+  "plik": [
+   "file",
+   "files"
+  ],
+  "powtórka": [
+   "rewatch",
+   "rewatches"
+  ],
+  "rok": [
+   "year",
+   "years"
+  ],
+  "strumień": [
+   "stream",
+   "streams"
+  ],
+  "transkodowanie": [
+   "transcode",
+   "transcodes"
+  ],
+  "tydzień": [
+   "week",
+   "weeks"
+  ],
+  "tytuł": [
+   "title",
+   "titles"
+  ],
+  "urządzenie": [
+   "device",
+   "devices"
+  ],
+  "użytkownik": [
+   "user",
+   "users"
+  ],
+  "zadanie": [
+   "job",
+   "jobs"
+  ]
+ },
  "exact": {
   "Administrator Silo": "Silo admin",
   "Jeszcze nie otwierano z Silo.": "Not opened from Silo yet.",
@@ -1090,7 +1164,29 @@ const I18N_EN = {
   "Plik kopii jest za duży": "The backup file is too large",
   "Plik kopii jest uszkodzony": "The backup file is damaged",
   "To nie jest kopia zapasowa Siloscope": "This is not a Siloscope backup",
-  "Kopia pochodzi z nowszej wersji Siloscope. Najpierw zaktualizuj Siloscope.": "This backup comes from a newer Siloscope. Update Siloscope first."
+  "Kopia pochodzi z nowszej wersji Siloscope. Najpierw zaktualizuj Siloscope.": "This backup comes from a newer Siloscope. Update Siloscope first.",
+  "Nie udało się potwierdzić, że kontener wrócił": "Could not confirm that the container came back",
+  "Nie udało się potwierdzić, że kontener działa": "Could not confirm that the container is running",
+  "Nie udało się potwierdzić, że kontener się zatrzymał": "Could not confirm that the container stopped",
+  "Ponów wszystkie": "Retry all",
+  "Anulowano": "Cancelled",
+  "odtwarzanie": "playback",
+  "transkodowanie": "transcoding",
+  "zatrzymane przez admina": "stopped by an admin",
+  "bez zmian": "unchanged",
+  "(bez zmian)": "(unchanged)",
+  "obraz bez zmian": "video unchanged",
+  "brak danych": "no data",
+  "czekam na pierwszy odczyt": "waiting for the first reading",
+  "przekroczono czas oczekiwania": "the request timed out",
+  "Wymagane zalogowanie": "Sign-in required",
+  "E-mail wymaga bazy Siloscope (DATABASE_PATH).": "Email needs the Siloscope database (DATABASE_PATH).",
+  "E-mail wymaga bazy Siloscope (DATABASE_PATH)": "Email needs the Siloscope database (DATABASE_PATH)",
+  "Zaufane proxy": "Trusted proxies",
+  "Kontakt nadawcy": "Sender contact",
+  "Nieznana akcja": "Unknown action",
+  "System": "System",
+  "Media": "Media"
  },
  "patterns": {
   "Start {0}": "Started {0}",
@@ -1253,8 +1349,38 @@ const I18N_EN = {
   "wykorzystano {0} z {1} w ciągu {2} dni": "{0} of {1} used in {2} days",
   "pozostało {0}": "{0} left",
   "Odrzucić „{0}”? Możesz podać powód (opcjonalnie):": "Decline “{0}”? You can give a reason (optional):",
-  "Anulować „{0}”? Możesz podać powód (opcjonalnie):": "Cancel “{0}”? You can give a reason (optional):"
+  "Anulować „{0}”? Możesz podać powód (opcjonalnie):": "Cancel “{0}”? You can give a reason (optional):",
+  "{0} znów jest dostępne.": "{0} is available again.",
+  "{0} jest niedostępne od co najmniej 60 sekund.": "{0} has been unavailable for at least 60 seconds.",
+  "{0}: nowe zdarzenia ({1}): {2}.": "{0}: new events ({1}): {2}.",
+  "Start {0} temu": "Started {0} ago",
+  "obejrzano {0}": "watched {0}",
+  "zaobserwowano {0}": "observed {0}",
+  "pauza {0}": "paused {0}",
+  "{0} dni": "{0} days",
+  "ostatnich {0}": "last {0}",
+  "wolne {0}": "{0} free",
+  "wolne {0}, dane nieaktualne": "{0} free, data is stale",
+  "sprawne: {0}": "healthy: {0}",
+  "w trakcie: {0}": "in progress: {0}",
+  "pobrano {0}": "fetched {0}",
+  "trwa {0}": "running for {0}",
+  "{0} kan.": "{0} ch",
+  "serwer {0}": "server {0}",
+  "{0}: anulowano": "{0}: cancelled",
+  "profil {0}": "profile {0}",
+  "ostatni {0}": "last {0}",
+  "dodano {0}": "added {0}",
+  "gotowe: {0}": "done: {0}",
+  "zatrzymane: {0}": "stopped: {0}",
+  "{0} gotowych": "{0} ready",
+  "{0} w trakcie": "{0} in progress",
+  "{0} w kolejce": "{0} queued",
+  "{0} czeka na plik obok wideo": "{0} waiting for a file next to the video",
+  "{0} profile: {1}": "{0} profiles: {1}",
+  "Start {0} godz. temu": "Started {0} h ago",
+  "Start {0} min temu": "Started {0} min ago"
  }
 };
 
-if (typeof module !== "undefined") module.exports = I18N_EN;
+if (typeof module !== "undefined") module.exports = I18N_TEXT;

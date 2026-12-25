@@ -558,12 +558,12 @@ func (auth *authService) statusJSON(writer http.ResponseWriter, request *http.Re
 // loads, the sign-in operations, and the container health check.
 func publicPath(path string) bool {
 	switch path {
-	case "/login", "/login.html", "/login.js", "/styles.css", "/preferences.js", "/i18n.js", "/i18n-en.js", "/site.webmanifest",
+	case "/login", "/login.html", "/login.js", "/styles.css", "/preferences.js", "/i18n.js", "/site.webmanifest",
 		"/apple-touch-icon.png", "/icon-192.png", "/icon-512.png", "/icon-1024.png", "/healthz",
 		"/api/auth/login", "/api/auth/second-factor", "/api/auth/status", "/api/auth/logout", launchPath:
 		return true
 	}
-	return strings.HasPrefix(path, "/icons/") || strings.HasPrefix(path, "/fonts/")
+	return strings.HasPrefix(path, "/i18n-") || strings.HasPrefix(path, "/icons/") || strings.HasPrefix(path, "/fonts/")
 }
 
 // require guards every other route with a session, and refuses state-changing

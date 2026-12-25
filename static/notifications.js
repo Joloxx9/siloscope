@@ -40,6 +40,14 @@ const NotificationSettings = (() => {
     return Uint8Array.from(atob(padded.replace(/-/g, "+").replace(/_/g, "/")), character => character.charCodeAt(0));
   }
 
+  // The worker shows alerts in the language it was registered with.
+  const workerURL = `/notification-worker.js?lang=${I18N.lang}`;
+  const registerWorker = () => navigator.serviceWorker.register(workerURL, { scope: "/", updateViaCache: "none" });
+  navigator.serviceWorker?.getRegistration("/").then(registration => {
+    const worker = registration?.active || registration?.waiting || registration?.installing;
+    if (worker && !worker.scriptURL.endsWith(workerURL)) return registerWorker();
+  }).catch(() => {});
+
   async function open(container, status) {
     const current = ++generation;
     pending = false;
@@ -59,7 +67,7 @@ const NotificationSettings = (() => {
       const config = await api();
       if (current !== generation) return;
       if (!config.enabled) { status.textContent = "Powiadomienia push nie są skonfigurowane na tym serwerze."; return; }
-      const registration = await navigator.serviceWorker.register("/notification-worker.js", { scope: "/", updateViaCache: "none" });
+      const registration = await registerWorker();
       await navigator.serviceWorker.ready;
       let subscription = await registration.pushManager.getSubscription();
       let registered = false;

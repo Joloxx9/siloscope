@@ -88,7 +88,7 @@ window.ConnectionSettings = (() => {
     const notes = [];
     if (value.from_env) notes.push("Ustawione w zmiennych kontenera. Usuń je tam, aby edytować tutaj.");
     if (field.help) notes.push(field.help);
-    if (notes.length) row.append(make("p", "connection-help", notes.join(" ")));
+    for (const note of notes) row.append(make("p", "connection-help", note));
     // What this field contributes to a save; null keeps a stored secret.
     const read = () => {
       if (value.from_env) return undefined;

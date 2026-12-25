@@ -264,11 +264,11 @@
 
   function renderAppearance(focusKey) {
     // Language names stay in their own language, so either reader finds theirs.
-    const languageSection = makeSection("Język / Language");
+    const languageSection = makeSection("Language");
     languageSection.dataset.noI18n = "";
     const languages = make("div", "language-picker");
     languages.setAttribute("role", "group");
-    languages.setAttribute("aria-label", "Język / Language");
+    languages.setAttribute("aria-label", "Language");
     for (const [key, label] of I18N.languages) {
       const button = make("button", "language-option", label);
       button.type = "button";

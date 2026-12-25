@@ -149,12 +149,12 @@
   for (const button of buttons) button.addEventListener("click", () => {
     if (button.dataset.power !== "start") return void ask(button.dataset.power);
     confirmBox.hidden = true;
-    void post("/api/server/power", { action: "start" });
+    void post("/api/server/power", { action: "start", language: I18N.lang });
   });
   confirmCancel.addEventListener("click", () => { confirmBox.hidden = true; });
   confirmGo.addEventListener("click", () => {
     confirmBox.hidden = true;
-    void post("/api/server/power", { action: chosen });
+    void post("/api/server/power", { action: chosen, language: I18N.lang });
   });
   cancel.addEventListener("click", () => void post("/api/server/power/cancel"));
 

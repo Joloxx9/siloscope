@@ -39,6 +39,7 @@ var powerNotices = []int{60, 45, 30, 15, 5}
 type serverPower struct {
 	mu       sync.Mutex
 	action   string // restart | shutdown | start
+	language string // of the messages viewers see
 	phase    string // countdown | running | done | failed | cancelled
 	deadline time.Time
 	viewers  int
@@ -117,7 +118,8 @@ func (a *application) serverPowerStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var input struct {
-		Action string `json:"action"`
+		Action   string `json:"action"`
+		Language string `json:"language"`
 	}
 	if !decodeBroadcastInput(w, r, 1024, &input) || (input.Action != "restart" && input.Action != "shutdown" && input.Action != "start") {
 		writeJSONError(w, http.StatusBadRequest, "Nieprawidłowe polecenie")
@@ -155,8 +157,8 @@ func (a *application) serverPowerStart(w http.ResponseWriter, r *http.Request) {
 		phase, delay = "running", 0
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	p.action, p.phase, p.deadline, p.viewers, p.notified, p.message, p.updated, p.cancel =
-		input.Action, phase, time.Now().Add(delay), len(sessions), 0, "", time.Now(), cancel
+	p.action, p.language, p.phase, p.deadline, p.viewers, p.notified, p.message, p.updated, p.cancel =
+		input.Action, input.Language, phase, time.Now().Add(delay), len(sessions), 0, "", time.Now(), cancel
 	p.mu.Unlock()
 	log.Printf("server power: %s in %s (%d viewers)", input.Action, delay, len(sessions))
 	if input.Action == "start" {
@@ -184,7 +186,7 @@ func (a *application) serverPowerCancel(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	p.cancel()
-	action, notified := p.action, p.notified
+	action, texts, notified := p.action, viewerTextsFor(p.language), p.notified
 	p.phase, p.message, p.updated = "cancelled", "Anulowano", time.Now()
 	p.mu.Unlock()
 	log.Printf("server power: %s cancelled", action)
@@ -192,44 +194,16 @@ func (a *application) serverPowerCancel(w http.ResponseWriter, r *http.Request) 
 		go func() {
 			ctx, done := context.WithTimeout(context.Background(), 30*time.Second)
 			defer done()
-			a.notifyViewers(ctx, powerTitle(action), powerVerb(action)+" serwera został anulowany.")
+			a.notifyViewers(ctx, texts.title(action), texts.cancelled(action))
 		}()
 	}
 	_ = json.NewEncoder(w).Encode(a.serverPowerView())
 }
 
-func powerTitle(action string) string {
-	if action == "shutdown" {
-		return "Wyłączenie serwera"
-	}
-	return "Restart serwera"
-}
-
-func powerVerb(action string) string {
-	if action == "shutdown" {
-		return "Wyłączenie"
-	}
-	return "Restart"
-}
-
-func powerNoticeText(action string, seconds int) string {
-	when := fmt.Sprintf("za %d sekund", seconds)
-	if seconds >= 60 && seconds%60 == 0 {
-		when = "za minutę"
-		if seconds > 60 {
-			when = fmt.Sprintf("za %d min", seconds/60)
-		}
-	}
-	if action == "shutdown" {
-		return "Serwer zostanie wyłączony " + when + "."
-	}
-	return "Serwer zostanie uruchomiony ponownie " + when + ". Odtwarzanie wróci po chwili."
-}
-
 func (a *application) runServerPower(ctx context.Context, action string, viewers bool) {
 	p := &a.power
 	p.mu.Lock()
-	deadline := p.deadline
+	deadline, texts := p.deadline, viewerTextsFor(p.language)
 	p.mu.Unlock()
 	if viewers {
 		for _, seconds := range powerNotices {
@@ -241,7 +215,7 @@ func (a *application) runServerPower(ctx context.Context, action string, viewers
 				case <-time.After(wait):
 				}
 			}
-			sent := a.notifyViewers(ctx, powerTitle(action), powerNoticeText(action, seconds))
+			sent := a.notifyViewers(ctx, texts.title(action), texts.notice(action, seconds))
 			p.mu.Lock()
 			p.notified += sent
 			p.mu.Unlock()
