@@ -438,8 +438,10 @@ func buildLibraryStats(libraries []libraryUsage, items []catalogItem, plays []st
 			if groups[position] == nil {
 				groups[position], viewers[position] = map[int64]bool{}, map[int64]bool{}
 			}
-			groups[position][play.group] = true
-			if play.personID != 0 {
+			if play.counts {
+				groups[position][play.group] = true
+			}
+			if play.counts && play.personID != 0 {
 				viewers[position][play.personID] = true
 			}
 			payload.Libraries[position].WatchSeconds += play.watchSeconds

@@ -5,7 +5,7 @@
 // The page loads this file without defer, so the text file it writes into
 // the page still runs ahead of the deferred scripts below it.
 (() => {
-  const version = "20261225-r5";
+  const version = "20261227-r1";
   const languages = [["en", "English"], ["de", "Deutsch"], ["es", "Español"], ["fr", "Français"], ["pl", "Polski"]];
   let lang = "en";
   try {

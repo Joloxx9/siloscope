@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -52,7 +53,8 @@ func (app *application) pollActivity(ctx context.Context) {
 	tasks.Wait()
 }
 
-// playbackActivity is one History row. The first block keeps the fields the
+// playbackActivity is one History row: a viewing (viewings.go), with its
+// totals and the client details of its latest sitting. The first block keeps the fields the
 // History tab already reads; the rest expose what the play store now records.
 type playbackActivity struct {
 	Poster          string   `json:"poster_url,omitempty"`
@@ -87,12 +89,14 @@ type playbackActivity struct {
 	IP              string   `json:"ip_address,omitempty"`
 	Location        string   `json:"location,omitempty"`
 	Quality         string   `json:"quality,omitempty"`
+	Sittings        int      `json:"sittings,omitempty"` // how many times it was opened and really watched
 }
 
 var activityMethods = map[string]string{"direct_play": "Direct play", "direct_stream": "Direct stream", "transcode": "Transcoding"}
 
 // activityJSON serves GET /api/activity?limit=N&before=<unix ms>, newest
-// activity first: when each play ended, or was last seen while active.
+// activity first: when each viewing's latest sitting ended, or was last seen
+// while active.
 func (app *application) activityJSON(writer http.ResponseWriter, request *http.Request) {
 	writer.Header().Set("Cache-Control", "no-store")
 	writer.Header().Set("Content-Type", "application/json")
@@ -108,18 +112,31 @@ func (app *application) activityJSON(writer http.ResponseWriter, request *http.R
 	if before <= 0 {
 		before = 1 << 62
 	}
+	all, viewings, err := app.store.loadViewings(request.Context())
+	if err != nil {
+		writeJSONError(writer, http.StatusInternalServerError, "Nie udało się odczytać historii")
+		return
+	}
+	sort.SliceStable(all, func(i, j int) bool { return all[i].lastActivity > all[j].lastActivity })
+	shown := []int64{}
+	for _, view := range all {
+		if view.lastActivity < before && len(shown) < limit {
+			shown = append(shown, view.latest)
+		}
+	}
+	ids, _ := json.Marshal(shown)
 	rows, err := app.store.db.QueryContext(request.Context(), `SELECT p.id, p.source, COALESCE(p.title, ''), COALESCE(p.series_title, ''),
 			p.season_number, p.episode_number, COALESCE(p.episode_title, ''), COALESCE(p.poster_url, ''),
 			COALESCE(NULLIF(a.display_name, ''), NULLIF(a.username, ''), pe.display_name, ''), pe.id, COALESCE(pe.display_name, ''), COALESCE(p.profile_name, ''),
 			COALESCE(p.play_method, ''), p.status, COALESCE(p.state, ''), p.origin, COALESCE(p.end_reason, ''),
-			p.started_at, p.ended_at, p.updated_at, p.played_s, p.paused_s, p.percent_complete, p.watched,
+			p.ended_at, p.updated_at, p.played_s IS NOT NULL,
 			COALESCE(p.client_name, p.client_product, ''), COALESCE(p.platform, ''), COALESCE(p.ip_address, ''), COALESCE(p.location, ''),
 			COALESCE(p.source_video_resolution, ''), COALESCE(p.media_type, '')
 		FROM plays p
 		LEFT JOIN accounts a ON a.id = p.account_id
 		LEFT JOIN people pe ON pe.id = a.person_id
-		WHERE COALESCE(p.ended_at, p.updated_at) < ?
-		ORDER BY COALESCE(p.ended_at, p.updated_at) DESC LIMIT ?`, before, limit)
+		WHERE p.id IN (SELECT value FROM json_each(?))
+		ORDER BY COALESCE(p.ended_at, p.updated_at) DESC`, string(ids))
 	if err != nil {
 		writeJSONError(writer, http.StatusInternalServerError, "Nie udało się odczytać historii")
 		return
@@ -128,17 +145,20 @@ func (app *application) activityJSON(writer http.ResponseWriter, request *http.R
 	entries := []playbackActivity{}
 	for rows.Next() {
 		var entry playbackActivity
-		var id, started, updated int64
+		var id, updated int64
 		var ended, season, episode, personID sql.NullInt64
-		var played, paused, percent sql.NullFloat64
-		var watched sql.NullBool
+		var measured bool
 		var source, method, series, episodeTitle, mediaType string
 		if err := rows.Scan(&id, &source, &entry.Title, &series, &season, &episode, &episodeTitle, &entry.Poster,
 			&entry.User, &personID, &entry.Person, &entry.Profile, &method, &entry.Status, &entry.State, &entry.Origin, &entry.EndReason,
-			&started, &ended, &updated, &played, &paused, &percent, &watched,
+			&ended, &updated, &measured,
 			&entry.Client, &entry.Platform, &entry.IP, &entry.Location, &entry.Quality, &mediaType); err != nil {
 			writeJSONError(writer, http.StatusInternalServerError, "Nie udało się odczytać historii")
 			return
+		}
+		view := viewings[id]
+		if view == nil {
+			continue
 		}
 		entry.ID = strconv.FormatInt(id, 10)
 		entry.TitleKey, _, _ = titleKeyFor(mediaType, entry.Title, series, episode.Valid)
@@ -164,30 +184,23 @@ func (app *application) activityJSON(writer http.ResponseWriter, request *http.R
 			entry.PersonID = &personID.Int64
 		}
 		entry.Method = activityMethods[method]
-		entry.StartedAt = time.UnixMilli(started).UTC().Format(time.RFC3339Nano)
+		entry.StartedAt = time.UnixMilli(view.started).UTC().Format(time.RFC3339Nano)
 		entry.LastSeen = time.UnixMilli(updated).UTC().Format(time.RFC3339Nano)
-		end := updated
 		if ended.Valid {
-			end = ended.Int64
 			text := time.UnixMilli(ended.Int64).UTC().Format(time.RFC3339Nano)
 			entry.EndedAt = &text
 			entry.LastSeen = text
 		}
-		if played.Valid {
-			entry.PlayedSeconds = &played.Float64
-			entry.DurationSeconds = int64(played.Float64)
-		} else {
-			entry.DurationSeconds = max(0, (end-started)/1000)
+		entry.DurationSeconds = int64(view.played)
+		if measured {
+			entry.PlayedSeconds = &view.played
 		}
-		if paused.Valid {
-			entry.PausedSeconds = &paused.Float64
+		entry.PausedSeconds = &view.paused
+		if view.percent.Valid {
+			entry.Percent = &view.percent.Float64
 		}
-		if percent.Valid {
-			entry.Percent = &percent.Float64
-		}
-		if watched.Valid {
-			entry.Watched = &watched.Bool
-		}
+		entry.Watched = &view.finished
+		entry.Sittings = view.attempts
 		entries = append(entries, entry)
 	}
 	_ = json.NewEncoder(writer).Encode(entries)

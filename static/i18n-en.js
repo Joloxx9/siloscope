@@ -1356,6 +1356,7 @@ const I18N_TEXT = {
   "Start {0} temu": "Started {0} ago",
   "obejrzano {0}": "watched {0}",
   "zaobserwowano {0}": "observed {0}",
+  "w {0} podejściach": "in {0} sittings",
   "pauza {0}": "paused {0}",
   "{0} dni": "{0} days",
   "ostatnich {0}": "last {0}",

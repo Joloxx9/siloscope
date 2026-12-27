@@ -83,7 +83,8 @@ const PlaybackActivity = (() => {
       const watchedText = entry.played_seconds != null ? `obejrzano ${duration}` : `zaobserwowano ${duration}`;
       const progress = entry.percent_complete != null ? `${Math.round(entry.percent_complete)}%${entry.watched ? " ✓" : ""}` : "";
       const pausedText = entry.paused_seconds >= 60 ? `pauza ${span(entry.paused_seconds)}` : "";
-      const detail = [entry.method, watchedText, pausedText, progress].filter(Boolean).join(" · ");
+      const sittings = entry.sittings > 1 ? `w ${entry.sittings} podejściach` : "";
+      const detail = [entry.method, watchedText, sittings, pausedText, progress].filter(Boolean).join(" · ");
       const client = [entry.client, entry.platform, entry.quality, entry.location ? entry.location.toUpperCase() : "", entry.ip_address].filter(Boolean).join(" · ");
       const start = `Start ${clock(entry.started_at)}`;
       const end = entry.ended_at ? ` · koniec ${clock(entry.ended_at)}` : "";

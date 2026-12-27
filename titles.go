@@ -101,28 +101,27 @@ func buildTitleStats(key string, plays []statsPlay, r statsRange) titleStats {
 		season, number int64
 		groups, people map[int64]bool
 	}
-	groups := map[int64]bool{}
 	viewers := map[int64]*titleViewer{}
-	viewerGroups := map[int64]map[int64]bool{}
 	// Completed viewings per person and unit (the movie, or one episode),
-	// counted once per resume group.
+	// counted once per viewing.
 	completedGroups := map[int64]map[string]map[int64]bool{}
 	episodes := map[string]*episodeEntry{}
 	for _, play := range plays {
 		if result.Poster == "" {
 			result.Poster = play.poster
 		}
-		newGroup := !groups[play.group]
-		groups[play.group] = true
+		if play.counts {
+			result.Totals.Plays++
+		}
 		result.Totals.WatchSeconds += play.watchSeconds
-		if _, ok := result.Methods[play.method]; newGroup && ok {
+		if _, ok := result.Methods[play.method]; play.counts && ok {
 			result.Methods[play.method]++
 		}
 		unit := "movie"
 		if isShow {
 			label := strings.TrimSpace(strings.Trim(episodeLabel(play)+" · "+play.episodeTitle, " ·"))
 			unit = strings.ToLower(label)
-			if label != "" {
+			if label != "" && play.counts {
 				episode := episodes[unit]
 				if episode == nil {
 					episode = &episodeEntry{titleEpisode: titleEpisode{Label: label}, season: play.season.Int64, number: play.episode.Int64,
@@ -142,10 +141,11 @@ func buildTitleStats(key string, plays []statsPlay, r statsRange) titleStats {
 		if viewer == nil {
 			viewer = &titleViewer{PersonID: play.personID, Name: play.personName}
 			viewers[play.personID] = viewer
-			viewerGroups[play.personID] = map[int64]bool{}
 			completedGroups[play.personID] = map[string]map[int64]bool{}
 		}
-		viewerGroups[play.personID][play.group] = true
+		if play.counts {
+			viewer.Plays++
+		}
 		viewer.WatchSeconds += play.watchSeconds
 		if play.started >= viewer.LastWatched {
 			viewer.LastWatched = play.started
@@ -158,7 +158,7 @@ func buildTitleStats(key string, plays []statsPlay, r statsRange) titleStats {
 				viewer.Progress = nil
 			}
 		}
-		if play.watched {
+		if play.counts && play.watched {
 			if completedGroups[play.personID][unit] == nil {
 				completedGroups[play.personID][unit] = map[int64]bool{}
 			}
@@ -166,9 +166,7 @@ func buildTitleStats(key string, plays []statsPlay, r statsRange) titleStats {
 		}
 	}
 
-	result.Totals.Plays = len(groups)
 	for id, viewer := range viewers {
-		viewer.Plays = len(viewerGroups[id])
 		for _, completions := range completedGroups[id] {
 			if isShow {
 				viewer.Completed++
