@@ -277,6 +277,26 @@ CREATE TABLE IF NOT EXISTS metric_samples (
 	PRIMARY KEY (source, resolution, t)
 ) WITHOUT ROWID;
 DROP TABLE IF EXISTS schema_version;`,
+	// 7: node task history (node_jobs.go). Silo forgets a download preparation
+	// once it finishes, so each job is kept here with its last listing in data.
+	`
+CREATE TABLE node_jobs (
+	id          TEXT PRIMARY KEY,           -- Silo preparation id
+	kind        TEXT NOT NULL,              -- preparation
+	state       TEXT NOT NULL,              -- Silo's state, or done / canceled once it left the list
+	node_id     TEXT,
+	node_name   TEXT,
+	worker_kind TEXT,                       -- server, node
+	created_at  INTEGER,                    -- unix ms
+	started_at  INTEGER,
+	finished_at INTEGER,
+	first_seen  INTEGER NOT NULL,
+	last_seen   INTEGER NOT NULL,
+	data        TEXT NOT NULL               -- Silo's last listing of the job, as JSON
+);
+CREATE INDEX node_jobs_node ON node_jobs(node_id, COALESCE(finished_at, last_seen));
+CREATE INDEX node_jobs_open ON node_jobs(state) WHERE state IN ('running', 'queued', 'retrying', 'paused');
+CREATE INDEX plays_node ON plays(node, COALESCE(ended_at, updated_at)) WHERE node IS NOT NULL;`,
 }
 
 // playColumns lists every plays column an ingester may set. upsertPlay only

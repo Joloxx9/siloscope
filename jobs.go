@@ -12,7 +12,7 @@ import (
 // own server activity popover.
 const (
 	jobsTasksPath        = "/api/v2/admin/tasks?include_hidden=true"
-	jobsPreparationsPath = "/api/v2/admin/downloads/preparations?limit=200"
+	jobsPreparationsPath = nodeJobsPreparationsPath // shares its cache entry with the node task history
 )
 
 type jobsSection struct {

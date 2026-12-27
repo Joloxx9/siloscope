@@ -229,6 +229,7 @@ func main() {
 	if app.store != nil {
 		go newSiloIngester(app, app.store).run(ctx)
 		go app.sampleStreams(ctx)
+		go app.runNodeJobs(ctx)
 	}
 	if app.notifications != nil {
 		go app.runNotifications(ctx)
@@ -417,6 +418,7 @@ func (a *application) routes() http.Handler {
 	mux.HandleFunc("GET /api/silo/poster", a.siloPoster)
 	mux.HandleFunc("GET /api/nodes", a.proxyJSON("nodes", "/api/v2/admin/nodes", a.config.cacheTTL))
 	mux.HandleFunc("GET /api/jobs", a.jobsJSON)
+	mux.HandleFunc("GET /api/nodes/{id}/jobs", a.nodeJobsJSON)
 	mux.HandleFunc("GET /api/subtitles", a.subtitlesJSON)
 	mux.HandleFunc("GET /api/subtitles/ai", a.subtitleAIJSON)
 	mux.HandleFunc("POST /api/subtitles/ai/{id}/cancel", a.cancelSubtitleAIJob)

@@ -1298,6 +1298,7 @@ function createNodeCard(node) {
     card.append(createNodeHistory(node));
     void loadNodeHistory(node);
   }
+  if (typeof NodeJobs !== "undefined") card.append(NodeJobs.section(node));
   return card;
 }
 

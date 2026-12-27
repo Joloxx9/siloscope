@@ -2251,7 +2251,6 @@ body {
 .prep-details dt { color: var(--muted); }
 .prep-details dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 
-/* =====================================================================
    Redesign 2026
    A visual layer over everything above: a bundled typeface, a deeper
    default palette, layered cards, a sidebar on wide screens and calmer,
@@ -3021,3 +3020,22 @@ button, select, input, textarea { word-spacing: inherit; }
 .request-release-seasons > summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
 .request-release-list { display: grid; gap: 4px; max-width: 280px; max-height: 180px; margin: 8px 0 2px; padding: 0; overflow-y: auto; list-style: none; }
 .request-release-list .request-release-line { justify-content: space-between; }
+=======
+/* Task history on a node card: finished preparations and served streams. */
+.node-jobs { min-width: 0; padding-top: 10px; border-top: 1px solid var(--hairline); }
+.node-jobs-heading { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer; }
+.node-jobs-count { padding: 0 6px; border-radius: 999px; background: var(--surface-raised); letter-spacing: 0; }
+.node-jobs-body { display: grid; gap: 8px; margin-top: 8px; min-width: 0; }
+.node-jobs-toolbar { display: flex; justify-content: flex-end; }
+.node-job-list { display: grid; gap: 6px; max-height: 420px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.node-job { min-width: 0; border: 1px solid var(--hairline); border-radius: 8px; background: var(--wash); }
+.node-job-summary { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 8px 10px; cursor: pointer; list-style: none; }
+.node-job-summary::-webkit-details-marker { display: none; }
+.node-job .job-title { font-size: 12px; }
+.node-job .job-subtitle { font-size: 11px; }
+.node-job-meta { color: var(--muted); font-size: 10px; overflow-wrap: anywhere; }
+.node-job .prep-details { padding: 0 10px 10px; }
+.node-jobs-more { justify-self: center; padding: 4px 12px; border: 1px solid var(--hairline); border-radius: 999px; background: transparent; color: var(--text); font-size: 11px; cursor: pointer; }
+.node-jobs-more:disabled { opacity: 0.6; cursor: default; }
+
+/* ==============================================================

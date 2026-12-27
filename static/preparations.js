@@ -14,8 +14,10 @@ const Preparations = (() => {
   };
   // Typical audio bitrates, used only for the size estimate.
   const AUDIO_KBPS = { aac: 192, opus: 160, mp3: 192, ac3: 640, eac3: 640, dts: 1536, "dts-hd": 3000, dtshd: 3000, truehd: 3000, flac: 1500, alac: 1500, pcm: 1536, vorbis: 192 };
-  const STATES = { running: "W toku", queued: "W kolejce", retrying: "Ponawianie", paused: "Wstrzymane", failed: "Błąd" };
-  const STATE_KINDS = { running: "running", queued: "queued", retrying: "warning", paused: "queued", failed: "error" };
+  // done and canceled are Siloscope's own: the node task history marks a job
+  // so once Silo stops listing it.
+  const STATES = { running: "W toku", queued: "W kolejce", retrying: "Ponawianie", paused: "Wstrzymane", failed: "Błąd", done: "Gotowe", canceled: "Anulowane" };
+  const STATE_KINDS = { running: "running", queued: "queued", retrying: "warning", paused: "queued", failed: "error", done: "online", canceled: "queued" };
 
   function codec(value) {
     const key = String(value || "").toLowerCase();
@@ -248,7 +250,7 @@ const Preparations = (() => {
     window.dispatchEvent(new Event("preparations-change"));
   }
 
-  return { set, forNode, card, details, detailList, progressBar, stateBadge, title, subtitle, timing, estimatedSize, sizeText };
+  return { set, forNode, card, details, detailList, progressBar, stateBadge, title, subtitle, timing, estimatedSize, sizeText, codec, channels, bitrate, span, element };
 })();
 
 if (typeof module !== "undefined") module.exports = Preparations;
