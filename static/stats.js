@@ -590,7 +590,10 @@ const MonitorStats = (() => {
       if (play.subtitle) copy.append(make("span", "", play.subtitle));
       const when = new Date(play.started_at).toLocaleString((globalThis.I18N_LOCALE || "pl-PL"), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
       const who = showPerson ? withProfile(play.person, play.profile) : (showPerson === null && play.profile ? `profil ${play.profile}` : "");
-      copy.append(make("span", "stats-muted", [who, play.platform, when].filter(Boolean).join(" · ")));
+      // The line wraps before the date rather than cutting the time off.
+      const line = make("span", "stats-muted stats-wrap", [who, play.platform].filter(Boolean).map(part => `${part} · `).join(""));
+      line.append(make("span", "stats-when", when));
+      copy.append(line);
       const meta = make("span", "stats-recent-meta");
       meta.append(make("span", "stats-chip", play.active ? "Ogląda" : play.watched ? "Obejrzane" : play.percent_complete != null ? `${Math.round(play.percent_complete)}%` : duration(play.watch_seconds)));
       if (play.method) meta.append(make("span", `stats-chip method-${play.method}`, METHOD_LABELS[play.method] || play.method));
