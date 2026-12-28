@@ -95,7 +95,7 @@ const I18N_TEXT = {
   "Pliki przygotowane do pobrania": "Fichiers préparés pour le téléchargement",
   "Brak pobrań w historii": "Aucun téléchargement dans l’historique",
   "Plik": "Fichier",
-  "Przerwane przez administratora": "Annulé par un administrateur",
+  "Przerwane, zanim plik był gotowy": "Annulé avant que le fichier soit prêt",
   "Ta wersja Silo nie pozwala przerywać przygotowania pobrań": "Cette version de Silo ne permet pas d’arrêter la préparation des téléchargements",
   "Zadanie już się zakończyło": "La tâche est déjà terminée",
   "Usunięte z kolejki, zanim węzeł je wykonał": "Retiré de la file avant que le nœud ne l'exécute",

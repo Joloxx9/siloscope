@@ -229,7 +229,7 @@ func TestPreparationHistoryShowsFiles(t *testing.T) {
 		}
 		switch query := r.URL.Query(); {
 		case query.Get("state") == "expired":
-			_, _ = w.Write([]byte(`{"items":[{"id":"b","state":"expired"}],"page":{"has_more":false}}`))
+			_, _ = w.Write([]byte(`{"items":[{"id":"b","state":"expired","bytes":4}],"page":{"has_more":false}}`))
 		case query.Get("cursor") == "":
 			_, _ = w.Write([]byte(`{"items":[],"page":{"has_more":true,"next_cursor":"n+1"}}`))
 		case query.Get("cursor") == "n+1":
@@ -273,5 +273,59 @@ func TestPreparationHistoryShowsFiles(t *testing.T) {
 	app.cache.entries = map[string]cacheEntry{}
 	if found = files(); found["a"] != nil || found["c"] != nil {
 		t.Errorf("files without Silo's answer: %+v", found)
+	}
+}
+
+// A job that leaves the queue without a file was canceled, on the device or
+// in Silo; without Silo's answer it stays as it was.
+func TestStoppedPreparationsAreNotDone(t *testing.T) {
+	list, answers := "", false
+	app := fakeRequestsSilo(t, func(w http.ResponseWriter, r *http.Request) bool {
+		switch {
+		case r.URL.Path == "/api/v2/admin/downloads/preparations":
+			_, _ = w.Write([]byte(`{"items":[` + list + `]}`))
+		case r.URL.Path == "/api/v2/admin/downloads/storage/files" && answers:
+			if r.URL.Query().Get("state") == "expired" {
+				_, _ = w.Write([]byte(`{"items":[{"id":"b","state":"expired","bytes":0},{"id":"c","state":"expired","bytes":9}],"page":{}}`))
+			} else {
+				_, _ = w.Write([]byte(`{"items":[{"id":"a","state":"cached","bytes":5}],"page":{}}`))
+			}
+		default:
+			return false
+		}
+		return true
+	})
+	s, err := openStore(filepath.Join(t.TempDir(), "siloscope.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.close()
+	app.store = s
+	checked := map[string]bool{}
+	poll := func(want map[string]string) {
+		t.Helper()
+		app.cache.entries = map[string]cacheEntry{}
+		app.pollNodeJobs(context.Background(), checked)
+		for id, state := range want {
+			var got string
+			_ = s.db.QueryRow(`SELECT state FROM node_jobs WHERE id = ?`, id).Scan(&got)
+			if got != state {
+				t.Errorf("job %s: state %q, want %q", id, got, state)
+			}
+		}
+	}
+	for index, id := range []string{"a", "b", "c", "d"} {
+		if index > 0 {
+			list += ","
+		}
+		list += string(preparationJSON(id, "running", 7))
+	}
+	poll(map[string]string{"a": "running", "d": "running"})
+	list = ""
+	poll(map[string]string{"a": "done", "b": "done", "c": "done", "d": "done"})
+	answers = true
+	poll(map[string]string{"a": "done", "b": "canceled", "c": "done", "d": "canceled"})
+	if len(checked) != 2 {
+		t.Errorf("checked: %v", checked)
 	}
 }

@@ -95,7 +95,7 @@ const I18N_TEXT = {
   "Pliki przygotowane do pobrania": "Für den Download vorbereitete Dateien",
   "Brak pobrań w historii": "Keine Downloads im Verlauf",
   "Plik": "Datei",
-  "Przerwane przez administratora": "Von einem Administrator abgebrochen",
+  "Przerwane, zanim plik był gotowy": "Abgebrochen, bevor die Datei fertig war",
   "Ta wersja Silo nie pozwala przerywać przygotowania pobrań": "Diese Silo-Version kann die Download-Vorbereitung nicht stoppen",
   "Zadanie już się zakończyło": "Der Auftrag ist bereits beendet",
   "Usunięte z kolejki, zanim węzeł je wykonał": "Aus der Warteschlange entfernt, bevor der Knoten es ausgeführt hat",

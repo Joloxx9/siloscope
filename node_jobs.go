@@ -27,7 +27,8 @@ const (
 )
 
 func (a *application) runNodeJobs(ctx context.Context) {
-	a.pollNodeJobs(ctx)
+	checked := map[string]bool{}
+	a.pollNodeJobs(ctx, checked)
 	ticker := time.NewTicker(nodeJobsPollInterval)
 	defer ticker.Stop()
 	prune := time.NewTicker(24 * time.Hour)
@@ -37,14 +38,14 @@ func (a *application) runNodeJobs(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			a.pollNodeJobs(ctx)
+			a.pollNodeJobs(ctx, checked)
 		case now := <-prune.C:
 			_, _ = a.store.db.ExecContext(ctx, `DELETE FROM node_jobs WHERE COALESCE(finished_at, last_seen) < ?`, now.Add(-nodeJobsRetention).UnixMilli())
 		}
 	}
 }
 
-func (a *application) pollNodeJobs(ctx context.Context) {
+func (a *application) pollNodeJobs(ctx context.Context, checked map[string]bool) {
 	body, _, err := a.fetch(ctx, "jobs-preparations", nodeJobsPreparationsPath, a.config.cacheTTL)
 	if err != nil {
 		return
@@ -57,6 +58,10 @@ func (a *application) pollNodeJobs(ctx context.Context) {
 	}
 	if err := a.store.recordPreparations(ctx, payload.Items, len(payload.Items) < nodeJobsPreparationsLimit, time.Now()); err != nil {
 		log.Printf("node task history: %v", err)
+		return
+	}
+	if err := a.checkFinishedPreparations(ctx, checked, time.Now()); err != nil {
+		log.Printf("node task history: prepared files: %v", err)
 	}
 }
 
@@ -82,8 +87,8 @@ func unixMilliOrNil(value string) any {
 
 // recordPreparations saves the jobs Silo lists now. When complete is true the
 // list holds every open job, so open jobs missing from it have finished: one
-// last seen running is done (or was canceled mid-encode outside Siloscope,
-// which Silo does not tell apart), and one last seen waiting or paused was
+// last seen running is taken for done until checkFinishedPreparations looks for
+// its file, and one last seen waiting or paused was
 // canceled. A list read just before a cancel does not reopen the job.
 func (s *store) recordPreparations(ctx context.Context, items []json.RawMessage, complete bool, now time.Time) error {
 	s.mu.Lock()
@@ -148,6 +153,14 @@ func (s *store) markPreparationCanceled(ctx context.Context, id string, now time
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	_, err := s.db.ExecContext(ctx, `UPDATE node_jobs SET state = 'canceled', finished_at = ? WHERE kind = 'preparation' AND id = ?`, now.UnixMilli(), id)
+	return err
+}
+
+// markUnfinishedPreparation turns a job taken for done into a canceled one.
+func (s *store) markUnfinishedPreparation(ctx context.Context, id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, err := s.db.ExecContext(ctx, `UPDATE node_jobs SET state = 'canceled' WHERE kind = 'preparation' AND id = ? AND state = 'done'`, id)
 	return err
 }
 
