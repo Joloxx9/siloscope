@@ -7,6 +7,10 @@ import (
 	"time"
 )
 
+// serviceOutageDelay is how long a service must stay unavailable before an
+// alert, so a routine restart raises none.
+const serviceOutageDelay = 3 * time.Minute
+
 type serviceOutage struct {
 	Active   bool      `json:"active"`
 	Since    time.Time `json:"-"`
@@ -48,7 +52,7 @@ func (service *notificationService) observeService(key, label string, healthy *b
 			if outage.Since.IsZero() {
 				outage.Since = now
 			}
-			if !outage.Active && now.Sub(outage.Since) >= time.Minute && service.enqueue(id, pushMessage{Title: "Usługa niedostępna", Body: activityText(label) + " jest niedostępne od co najmniej 60 sekund.", Tag: "service-" + key, URL: "/?view=system"}) {
+			if !outage.Active && now.Sub(outage.Since) >= serviceOutageDelay && service.enqueue(id, pushMessage{Title: "Usługa niedostępna", Body: activityText(label) + " jest niedostępne od co najmniej 3 minut.", Tag: "service-" + key, URL: "/?view=system"}) {
 				outage.Active = true
 				changed = true
 			}
