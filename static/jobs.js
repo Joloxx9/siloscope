@@ -108,7 +108,7 @@ const Jobs = (() => {
       percent: undefined,
     });
     if (job.state === "running") item.append(Preparations.progressBar(job));
-    item.append(Preparations.detailList(job));
+    item.append(Preparations.detailList(job), Preparations.stopButton(job));
     return item;
   }
 
@@ -153,8 +153,7 @@ const Jobs = (() => {
   function render(data, nodes) {
     const tasks = data.tasks?.items || [];
     const subtitles = data.subtitle_ai?.items || [];
-    const preparations = data.preparations?.items || [];
-    Preparations.set(preparations);
+    const preparations = Preparations.set(data.preparations?.items);
     const total = tasks.length + subtitles.length + preparations.length;
 
     badge.textContent = total > 99 ? "99+" : String(total);

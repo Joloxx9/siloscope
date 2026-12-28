@@ -82,8 +82,9 @@ func unixMilliOrNil(value string) any {
 
 // recordPreparations saves the jobs Silo lists now. When complete is true the
 // list holds every open job, so open jobs missing from it have finished: one
-// last seen running is done (or was canceled mid-encode, which Silo does not
-// tell apart), and one last seen waiting or paused was canceled.
+// last seen running is done (or was canceled mid-encode outside Siloscope,
+// which Silo does not tell apart), and one last seen waiting or paused was
+// canceled. A list read just before a cancel does not reopen the job.
 func (s *store) recordPreparations(ctx context.Context, items []json.RawMessage, complete bool, now time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -119,7 +120,8 @@ func (s *store) recordPreparations(ctx context.Context, items []json.RawMessage,
 				worker_kind = COALESCE(excluded.worker_kind, node_jobs.worker_kind),
 				started_at = COALESCE(excluded.started_at, node_jobs.started_at),
 				finished_at = excluded.finished_at,
-				last_seen = excluded.last_seen, data = excluded.data`,
+				last_seen = excluded.last_seen, data = excluded.data
+			WHERE node_jobs.state != 'canceled' OR excluded.last_seen > node_jobs.finished_at + 60000`,
 			job.ID, job.State, nodeID, nodeName, workerKind, unixMilliOrNil(job.Created), unixMilliOrNil(job.Started), finished,
 			at, at, string(raw)); err != nil {
 			return err
@@ -138,6 +140,15 @@ func (s *store) recordPreparations(ctx context.Context, items []json.RawMessage,
 		}
 	}
 	return tx.Commit()
+}
+
+// markPreparationCanceled records a job canceled from Siloscope, even when a
+// poll already took its absence for a finished encode.
+func (s *store) markPreparationCanceled(ctx context.Context, id string, now time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, err := s.db.ExecContext(ctx, `UPDATE node_jobs SET state = 'canceled', finished_at = ? WHERE kind = 'preparation' AND id = ?`, now.UnixMilli(), id)
+	return err
 }
 
 func nullIfEmpty(value string) any {

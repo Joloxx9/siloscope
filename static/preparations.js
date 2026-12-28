@@ -7,6 +7,9 @@
 // from the bitrate cap and the running time.
 const Preparations = (() => {
   let items = [];
+  // Jobs being canceled, and jobs already canceled: a list read just before the
+  // cancel may still hold those.
+  const stopping = new Set(), stopped = new Set();
 
   const CODECS = {
     h264: "H.264", avc: "H.264", hevc: "HEVC", h265: "HEVC", av1: "AV1", vp9: "VP9", vp8: "VP8", mpeg2video: "MPEG-2", mpeg4: "MPEG-4", vc1: "VC-1",
@@ -236,8 +239,42 @@ const Preparations = (() => {
     heading.append(copy, element("span", `job-state job-state-${badge.kind}`, badge.label));
     item.append(heading);
     if (job.state === "running") item.append(progressBar(job));
-    item.append(detailList(job, ["Wykonuje"]));
+    item.append(detailList(job, ["Wykonuje"]), stopButton(job));
     return item;
+  }
+
+  function stopButton(job) {
+    const busy = stopping.has(job.id);
+    const button = element("button", "settings-command subtitle-action prep-stop", busy ? "Zatrzymywanie…" : "Zatrzymaj");
+    button.type = "button";
+    button.disabled = busy;
+    button.addEventListener("click", () => void stop(job, button));
+    return button;
+  }
+
+  async function stop(job, button) {
+    const name = [title(job), subtitle(job)].filter(Boolean).join(" ");
+    if (!window.confirm(`Przerwać przygotowanie pobrania „${name}”?\n\nPobranie zakończy się błędem u każdego, kto na nie czeka. Można je zlecić ponownie.`)) return;
+    stopping.add(job.id);
+    button.disabled = true;
+    button.textContent = "Zatrzymywanie…";
+    try {
+      const response = await fetch(`/api/jobs/preparations/${encodeURIComponent(job.id)}/cancel`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Siloscope-Settings": "1" },
+      });
+      if (!response.ok) {
+        const value = await response.json().catch(() => null);
+        throw new Error(value?.error || `HTTP ${response.status}`);
+      }
+      stopped.add(job.id);
+    } catch (error) {
+      window.alert(`Nie udało się zatrzymać zadania: ${error.message}`);
+    } finally {
+      stopping.delete(job.id);
+      set(items);
+      if (typeof Jobs !== "undefined") void Jobs.refresh();
+    }
   }
 
   function forNode(id) {
@@ -245,12 +282,14 @@ const Preparations = (() => {
       && (job.state === "running" || job.state === "retrying"));
   }
 
+  // Keeps the latest list, without jobs already canceled here, and returns it.
   function set(list) {
-    items = Array.isArray(list) ? list : [];
+    items = (Array.isArray(list) ? list : []).filter(job => !stopped.has(job.id));
     window.dispatchEvent(new Event("preparations-change"));
+    return items;
   }
 
-  return { set, forNode, card, details, detailList, progressBar, stateBadge, title, subtitle, timing, estimatedSize, sizeText, codec, channels, bitrate, span, element };
+  return { set, forNode, card, details, detailList, stopButton, progressBar, stateBadge, title, subtitle, timing, estimatedSize, sizeText, codec, channels, bitrate, span, element };
 })();
 
 if (typeof module !== "undefined") module.exports = Preparations;

@@ -90,7 +90,7 @@ const NodeJobs = (() => {
     rows.unshift(["Zlecił", who || "brak danych"]);
     rows.splice(1, 0, ["Zlecono", when(entry.created_at) || "brak danych"]);
     if (entry.started_at) rows.push(["Kodowanie", period(entry.started_at, entry.finished_at)]);
-    if (entry.state === "canceled") rows.push(["Uwagi", "Usunięte z kolejki, zanim węzeł je wykonał"]);
+    if (entry.state === "canceled") rows.push(["Uwagi", entry.started_at ? "Przerwane przez administratora" : "Usunięte z kolejki, zanim węzeł je wykonał"]);
     if (entry.state === "done") rows.push(["Uwagi", "Kodowanie się zakończyło; Silo nie odróżnia gotowego pliku od przerwania przez administratora"]);
     return row(`preparation:${entry.id}`, "Pobranie", Preparations.title(job), Preparations.subtitle(job), badge, summary, rows);
   }

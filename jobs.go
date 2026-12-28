@@ -5,15 +5,20 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"regexp"
 	"sync"
+	"time"
 )
 
 // Upstream reads behind the Tasks view. Each one mirrors a section of Silo's
 // own server activity popover.
 const (
-	jobsTasksPath        = "/api/v2/admin/tasks?include_hidden=true"
-	jobsPreparationsPath = nodeJobsPreparationsPath // shares its cache entry with the node task history
+	jobsTasksPath          = "/api/v2/admin/tasks?include_hidden=true"
+	jobsPreparationsPath   = nodeJobsPreparationsPath // shares its cache entry with the node task history
+	preparationsCancelPath = "/api/v2/admin/downloads/preparations/cancel"
 )
+
+var preparationID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
 
 type jobsSection struct {
 	Available bool              `json:"available"`
@@ -124,4 +129,59 @@ func filterJobItems(items []json.RawMessage, field string, values ...string) []j
 		}
 	}
 	return kept
+}
+
+// cancelPreparation asks Silo to cancel one download preparation. Silo stops a
+// running encode, drops the job and fails the downloads waiting on it.
+func (a *application) cancelPreparation(w http.ResponseWriter, r *http.Request) {
+	if !sameOriginSettingsRequest(r) {
+		writeJSONError(w, http.StatusForbidden, "Wymagane żądanie z tej samej strony")
+		return
+	}
+	id := r.PathValue("id")
+	if !preparationID.MatchString(id) {
+		writeJSONError(w, http.StatusBadRequest, "Nieprawidłowe zadanie")
+		return
+	}
+	body, _ := json.Marshal(map[string][]string{"ids": {id}})
+	status, _, raw, err := a.siloAdmin(r.Context(), http.MethodPost, preparationsCancelPath, nil, body, maxResponseBytes)
+	if err != nil {
+		log.Printf("cancel preparation %s: %v", id, err)
+		writeJSONError(w, http.StatusBadGateway, "Silo jest niedostępne")
+		return
+	}
+	if status == http.StatusNotFound || status == http.StatusMethodNotAllowed {
+		writeJSONError(w, http.StatusBadGateway, "Ta wersja Silo nie pozwala przerywać przygotowania pobrań")
+		return
+	}
+	var payload struct {
+		Results []struct {
+			ID      string `json:"id"`
+			Outcome string `json:"outcome"`
+		} `json:"results"`
+	}
+	outcome := ""
+	if status == http.StatusOK && json.Unmarshal(raw, &payload) == nil && len(payload.Results) == 1 && payload.Results[0].ID == id {
+		outcome = payload.Results[0].Outcome
+	}
+	if outcome != "applied" && outcome != "not_found" {
+		log.Printf("cancel preparation %s: Silo returned %d, outcome %q", id, status, outcome)
+		writeJSONError(w, http.StatusBadGateway, "Silo nie zatrzymało zadania")
+		return
+	}
+	a.cache.mu.Lock()
+	delete(a.cache.entries, "jobs-preparations")
+	a.cache.mu.Unlock()
+	if outcome == "not_found" {
+		writeJSONError(w, http.StatusNotFound, "Zadanie już się zakończyło")
+		return
+	}
+	if a.store != nil {
+		// The encode is already stopped, so a history error only gets logged.
+		if err := a.store.markPreparationCanceled(context.WithoutCancel(r.Context()), id, time.Now()); err != nil {
+			log.Printf("cancel preparation %s: history: %v", id, err)
+		}
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusNoContent)
 }

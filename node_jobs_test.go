@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -153,5 +154,67 @@ func TestNodeJobsPageThroughTies(t *testing.T) {
 	}
 	if len(seen) != 50 {
 		t.Fatalf("paging reached %d of 50 jobs", len(seen))
+	}
+}
+
+// Stopping a preparation cancels it in Silo and keeps it as canceled in the
+// history, even when a poll read Silo's list just before.
+func TestCancelPreparation(t *testing.T) {
+	outcome, sent := "applied", ""
+	app := fakeRequestsSilo(t, func(w http.ResponseWriter, r *http.Request) bool {
+		if r.Method != http.MethodPost || r.URL.Path != preparationsCancelPath {
+			return false
+		}
+		raw, _ := io.ReadAll(r.Body)
+		sent = string(raw)
+		_, _ = w.Write([]byte(`{"results":[{"id":"a","outcome":"` + outcome + `"}]}`))
+		return true
+	})
+	s, err := openStore(filepath.Join(t.TempDir(), "siloscope.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.close()
+	app.store = s
+	ctx := context.Background()
+	running := []json.RawMessage{preparationJSON("a", "running", 7)}
+	if err := s.recordPreparations(ctx, running, true, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	state := func() (value string) {
+		_ = s.db.QueryRow(`SELECT state FROM node_jobs WHERE id = 'a'`).Scan(&value)
+		return value
+	}
+	cancel := func(id, origin string) int {
+		request := settingsRequest(http.MethodPost, "/api/jobs/preparations/"+id+"/cancel", "", origin)
+		request.SetPathValue("id", id)
+		recorder := httptest.NewRecorder()
+		app.cancelPreparation(recorder, request)
+		return recorder.Code
+	}
+
+	if code := cancel("a", "http://evil.example"); code != http.StatusForbidden || sent != "" {
+		t.Fatalf("cross-site: %d, sent %q", code, sent)
+	}
+	if code := cancel("a.b", "http://siloscope.local"); code != http.StatusBadRequest || sent != "" {
+		t.Fatalf("bad id: %d, sent %q", code, sent)
+	}
+	for value, want := range map[string]int{"not_found": http.StatusNotFound, "not_applicable": http.StatusBadGateway} {
+		outcome = value
+		if code := cancel("a", "http://siloscope.local"); code != want || state() != "running" {
+			t.Fatalf("%s: %d, state %q", value, code, state())
+		}
+	}
+	outcome = "applied"
+	if code := cancel("a", "http://siloscope.local"); code != http.StatusNoContent || sent != `{"ids":["a"]}` || state() != "canceled" {
+		t.Fatalf("cancel: %d, sent %q, state %q", code, sent, state())
+	}
+	for _, items := range [][]json.RawMessage{running, nil} {
+		if err := s.recordPreparations(ctx, items, true, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		if state() != "canceled" {
+			t.Fatalf("after a poll: state %q", state())
+		}
 	}
 }

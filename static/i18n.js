@@ -24,11 +24,14 @@ const I18N = (() => {
   // Patterns: "Profil: {0}" matches "Profil: Marta" and gives "Profile: Marta",
   // translating each filled-in value too. Patterns with more fixed text go
   // first, and ones with no words of their own are left out.
+  // Texts are looked up with their line breaks and spaces collapsed.
+  const oneLine = value => value.replace(/\s+/g, " ");
   const exact = new Map();
   const patterns = [];
   if (text) {
-    for (const [key, value] of Object.entries(text.exact)) exact.set(key, value);
-    for (const [key, value] of Object.entries(text.patterns)) {
+    for (const [key, value] of Object.entries(text.exact)) exact.set(oneLine(key), value);
+    for (const [polish, value] of Object.entries(text.patterns)) {
+      const key = oneLine(polish);
       const fixed = key.replace(/\{\d+\}/g, "");
       if (!/\p{L}/u.test(fixed)) continue;
       const order = [];
@@ -72,7 +75,7 @@ const I18N = (() => {
   // whitespace around it; anything it does not know comes back unchanged.
   function translate(value, depth = 0) {
     if (!text || typeof value !== "string" || !/\p{L}/u.test(value)) return value;
-    const core = value.trim().replace(/\s+/g, " ");
+    const core = oneLine(value.trim());
     if (!core) return value;
     let result = cache.get(core);
     if (result === undefined) {

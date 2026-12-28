@@ -2131,6 +2131,7 @@ button.stats-added-body:focus-visible { outline: 2px solid var(--primary); outli
 .subtitle-actions { display: flex; justify-content: flex-end; gap: 16px; margin-top: 4px; }
 .subtitle-action { margin-left: 0; padding: 8px 0; text-decoration: none; }
 .job-row > .subtitle-action { display: block; margin-left: auto; }
+.prep-item > .prep-stop { justify-self: end; padding-bottom: 0; }
 .subtitle-delete { color: #ff6b61; }
 .subtitle-action:disabled { opacity: 0.45; cursor: default; }
 #subtitle-status { margin: 4px 0 8px; }
