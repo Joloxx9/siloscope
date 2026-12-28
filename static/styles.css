@@ -1776,9 +1776,15 @@ button.stats-top-name { cursor: pointer; text-decoration: underline; text-decora
 .stats-recent-copy > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stats-recent-meta { display: grid; gap: 4px; justify-items: end; }
 .stats-chip { padding: 2px 8px; border-radius: 999px; background: var(--surface-raised); color: var(--muted); font-size: 11px; font-weight: 700; white-space: nowrap; }
-.stats-chip.method-direct_play { box-shadow: inset 3px 0 0 var(--series-3); }
-.stats-chip.method-direct_stream { box-shadow: inset 3px 0 0 var(--series-1); }
-.stats-chip.method-transcode { box-shadow: inset 3px 0 0 var(--series-2); }
+.stats-chip.is-watched { background: color-mix(in srgb, var(--success) 15%, transparent); color: var(--success); }
+.stats-chip.is-partial { background: color-mix(in srgb, var(--upload) 15%, transparent); color: var(--upload); }
+.stats-chip.is-active { background: var(--primary-soft); color: var(--primary); }
+/* How it played is a quiet label with a coloured dot, so it does not compete with the chip. */
+.stats-method { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 11px; font-weight: 500; white-space: nowrap; }
+.stats-method::before { content: ""; width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--muted); }
+.stats-method.method-direct_play::before { background: var(--series-3); }
+.stats-method.method-direct_stream::before { background: var(--series-1); }
+.stats-method.method-transcode::before { background: var(--series-2); }
 .stats-user-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 .stats-search, .stats-sort {
   min-height: 42px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 10px;
@@ -2043,13 +2049,23 @@ button.stats-top-name { cursor: pointer; text-decoration: underline; text-decora
 .stats-title-copy { display: grid; gap: 2px; min-width: 0; }
 .activity-title-stats { margin: 10px 0 0 64px; }
 .stats-recent-copy > .stats-wrap { white-space: normal; }
-.stats-when { white-space: nowrap; }
+.stats-when { white-space: nowrap; color: color-mix(in srgb, var(--text) 72%, var(--muted)); }
+/* Plays read as separate rows: title, then episode, then details, each quieter. */
+.stats-recent { gap: 0; }
+.stats-recent-row { padding: 12px 0; }
+.stats-recent-row + .stats-recent-row { border-top: 1px solid color-mix(in srgb, var(--text) 11%, transparent); }
+.stats-recent-row:first-child { padding-top: 2px; }
+.stats-recent-row:last-child { padding-bottom: 0; }
+.stats-recent-row > .stats-recent-copy > :first-child { font-size: 15px; font-weight: 700; line-height: 1.3; }
+.stats-recent-row > .stats-recent-copy > .stats-link:not(:hover) { text-decoration-color: transparent; }
+.stats-recent-row > .stats-recent-copy > span:not(.stats-muted) { color: color-mix(in srgb, var(--text) 80%, var(--muted)); }
+.stats-recent-row > .stats-recent-copy > .stats-muted { font-size: 12px; }
 /* On phones the chips go under the text, which needs the full width. */
 @media (max-width: 599px) {
   .stats-recent-row { grid-template-columns: auto minmax(0, 1fr); row-gap: 6px; }
   .stats-recent-row > .stats-poster { grid-row: 1 / span 2; }
   .stats-recent-row > .stats-recent-copy { align-self: end; }
-  .stats-recent-row > .stats-recent-meta { grid-column: 2; align-self: start; display: flex; flex-wrap: wrap; }
+  .stats-recent-row > .stats-recent-meta { grid-column: 2; align-self: start; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 }
 
 /* Libraries view (stats.js renderLibraries). */

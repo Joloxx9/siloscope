@@ -595,8 +595,9 @@ const MonitorStats = (() => {
       line.append(make("span", "stats-when", when));
       copy.append(line);
       const meta = make("span", "stats-recent-meta");
-      meta.append(make("span", "stats-chip", play.active ? "Ogląda" : play.watched ? "Obejrzane" : play.percent_complete != null ? `${Math.round(play.percent_complete)}%` : duration(play.watch_seconds)));
-      if (play.method) meta.append(make("span", `stats-chip method-${play.method}`, METHOD_LABELS[play.method] || play.method));
+      const progress = play.active ? "is-active" : play.watched ? "is-watched" : "is-partial";
+      meta.append(make("span", `stats-chip ${progress}`, play.active ? "Ogląda" : play.watched ? "Obejrzane" : play.percent_complete != null ? `${Math.round(play.percent_complete)}%` : duration(play.watch_seconds)));
+      if (play.method) meta.append(make("span", `stats-method method-${play.method}`, METHOD_LABELS[play.method] || play.method));
       row.append(poster(play.poster_url, "stats-poster small"), copy, meta);
       list.append(row);
     }
