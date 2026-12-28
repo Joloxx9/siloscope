@@ -239,13 +239,13 @@ const Jobs = (() => {
   return { refresh };
 })();
 
-// The Tasks view holds three separate lists; buttons under the heading switch
+// The Tasks view holds four separate lists; buttons under the heading switch
 // between them, so none sits at the bottom of another.
 (() => {
   const bar = document.getElementById("task-tabs");
   const sections = [...document.querySelectorAll("[data-task-tab]")];
   if (!bar || !sections.length) return;
-  const names = { active: "Aktywne", trickplay: "Trickplay", diagnostics: "Raporty błędów" };
+  const names = { active: "Aktywne", downloads: "Pobrania", trickplay: "Trickplay", diagnostics: "Raporty błędów" };
   const buttons = sections.map(section => {
     const button = document.createElement("button");
     button.type = "button";

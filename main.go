@@ -418,6 +418,7 @@ func (a *application) routes() http.Handler {
 	mux.HandleFunc("GET /api/silo/poster", a.siloPoster)
 	mux.HandleFunc("GET /api/nodes", a.proxyJSON("nodes", "/api/v2/admin/nodes", a.config.cacheTTL))
 	mux.HandleFunc("GET /api/jobs", a.jobsJSON)
+	mux.HandleFunc("GET /api/jobs/preparations", a.nodeJobsJSON)
 	mux.HandleFunc("POST /api/jobs/preparations/{id}/cancel", a.cancelPreparation)
 	mux.HandleFunc("GET /api/nodes/{id}/jobs", a.nodeJobsJSON)
 	mux.HandleFunc("GET /api/subtitles", a.subtitlesJSON)

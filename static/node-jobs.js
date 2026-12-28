@@ -81,17 +81,39 @@ const NodeJobs = (() => {
     return [video, output.tone_map_mode ? "HDR → SDR" : ""].filter(Boolean).join(" · ");
   }
 
+  // Where a finished file is, how long Silo keeps it and who has fetched it.
+  function fileRows(file, ready, expires) {
+    if (file.state === "missing") return [["Plik", "Silo nie ma już tego pliku: został usunięty albo jego kodowanie przerwano"]];
+    const devices = `pobrało: ${file.finished}, pobiera: ${file.downloading}, czeka: ${file.waiting}`;
+    if (!ready) return [["Plik", "Usunięty z serwera; pobrane kopie zostają na urządzeniach"], ["Urządzenia", devices]];
+    const size = Preparations.bytes(file.bytes) || "?";
+    let until = "dopóki czeka na niego lub pobiera go urządzenie";
+    if (file.state === "cached") {
+      until = expires > Date.now() ? `${when(expires)}, a przy braku miejsca krócej` : "zniknie przy najbliższym czyszczeniu";
+    }
+    return [
+      ["Plik", file.location === "server" ? `na serwerze Silo, ${size}` : `na węźle ${file.location_name || file.location}, ${size}`],
+      ["Dostępny do", until],
+      ["Urządzenia", devices],
+    ];
+  }
+
   function preparationRow(entry) {
     const job = { ...(entry.job || {}), state: entry.state };
-    const badge = Preparations.stateBadge(job);
+    const file = entry.state === "done" ? entry.file : null;
+    const ready = file?.state === "in_use" || file?.state === "cached";
+    const badge = !file || ready ? Preparations.stateBadge(job) : { kind: "queued", label: "Usunięty" };
+    if (ready) badge.label = "Gotowy do pobrania";
     const who = requesters(job);
-    const summary = [when(entry.created_at ?? entry.at), who, preparationQuality(job)].filter(Boolean).join(" · ");
+    const expires = file?.state === "cached" ? Date.parse(file.expires_at) : NaN;
+    const summary = [when(entry.created_at ?? entry.at), who, preparationQuality(job), expires > Date.now() ? `dostępny do ${when(expires)}` : ""].filter(Boolean).join(" · ");
     const rows = Preparations.details(job).filter(([label]) => label !== "Dla" && label !== "Wykonuje");
     rows.unshift(["Zlecił", who || "brak danych"]);
     rows.splice(1, 0, ["Zlecono", when(entry.created_at) || "brak danych"]);
     if (entry.started_at) rows.push(["Kodowanie", period(entry.started_at, entry.finished_at)]);
     if (entry.state === "canceled") rows.push(["Uwagi", entry.started_at ? "Przerwane przez administratora" : "Usunięte z kolejki, zanim węzeł je wykonał"]);
-    if (entry.state === "done") rows.push(["Uwagi", "Kodowanie się zakończyło; Silo nie odróżnia gotowego pliku od przerwania przez administratora"]);
+    if (file) rows.push(...fileRows(file, ready, expires));
+    else if (entry.state === "done") rows.push(["Uwagi", "Kodowanie się zakończyło; Silo nie odróżnia gotowego pliku od przerwania przez administratora"]);
     return row(`preparation:${entry.id}`, "Pobranie", Preparations.title(job), Preparations.subtitle(job), badge, summary, rows);
   }
 
@@ -261,5 +283,59 @@ const NodeJobs = (() => {
     }
   }
 
-  return { section: section_ };
+  return { section: section_, preparationRow };
+})();
+
+// The Downloads tab in Tasks: every download preparation, wherever it ran, and
+// whether Silo still holds its file.
+(() => {
+  const REFRESH_MS = 30_000;
+  const section = document.querySelector('[data-task-tab="downloads"]');
+  if (!section) return;
+  const list = document.getElementById("downloads-list");
+  const status = document.getElementById("downloads-status");
+  const older = document.getElementById("downloads-older");
+  let items = [], paged = false, loading = false;
+
+  const visible = () => document.visibilityState === "visible" && !section.hidden && !section.classList.contains("is-other-tab");
+
+  async function load(append = false) {
+    if (loading) return;
+    loading = true;
+    older.disabled = true;
+    const params = new URLSearchParams({ limit: "30" });
+    const last = append ? items[items.length - 1] : null;
+    if (last) {
+      params.set("before", String(last.at));
+      params.set("after", `${last.kind}:${last.id}`);
+    }
+    try {
+      const response = await fetch(`/api/jobs/preparations?${params}`, { cache: "no-store", signal: AbortSignal.timeout(20_000) });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok || !payload) throw new Error(payload?.error || `HTTP ${response.status}`);
+      items = append ? [...items, ...payload.items] : payload.items;
+      paged = append;
+      older.hidden = !payload.more;
+      status.textContent = payload.available === false ? "Historia zadań wymaga bazy danych (DATABASE_PATH)."
+        : items.length ? "" : "Brak pobrań w historii";
+      list.replaceChildren(...items.map(NodeJobs.preparationRow));
+    } catch {
+      status.textContent = "Nie udało się wczytać historii zadań";
+    } finally {
+      loading = false;
+      older.disabled = false;
+    }
+  }
+
+  // Older pages stay on screen while the tab is open.
+  const refresh = () => { if (visible() && !paged) void load(); };
+  older.addEventListener("click", () => void load(true));
+  document.addEventListener("visibilitychange", refresh);
+  let shown = false;
+  new MutationObserver(() => {
+    const now = visible();
+    if (now && !shown) void load();
+    shown = now;
+  }).observe(section, { attributes: true, attributeFilter: ["hidden", "class"] });
+  window.setInterval(refresh, REFRESH_MS);
 })();

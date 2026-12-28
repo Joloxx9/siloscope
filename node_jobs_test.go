@@ -218,3 +218,60 @@ func TestCancelPreparation(t *testing.T) {
 		}
 	}
 }
+
+// The downloads list holds preparations from every worker, and finished ones
+// carry the file Silo still has.
+func TestPreparationHistoryShowsFiles(t *testing.T) {
+	failing := false
+	app := fakeRequestsSilo(t, func(w http.ResponseWriter, r *http.Request) bool {
+		if r.URL.Path != "/api/v2/admin/downloads/storage/files" || failing {
+			return false
+		}
+		switch query := r.URL.Query(); {
+		case query.Get("state") == "expired":
+			_, _ = w.Write([]byte(`{"items":[{"id":"b","state":"expired"}],"page":{"has_more":false}}`))
+		case query.Get("cursor") == "":
+			_, _ = w.Write([]byte(`{"items":[],"page":{"has_more":true,"next_cursor":"n+1"}}`))
+		case query.Get("cursor") == "n+1":
+			_, _ = w.Write([]byte(`{"items":[{"id":"a","state":"cached","location":"node:7","location_name":"gpu","bytes":5,"expires_at":"2026-12-29T19:00:00Z","finished":1}],"page":{"has_more":false}}`))
+		}
+		return true
+	})
+	s, err := openStore(filepath.Join(t.TempDir(), "siloscope.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.close()
+	app.store = s
+	running := []json.RawMessage{preparationJSON("a", "running", 7), preparationJSON("b", "running", 8), preparationJSON("c", "running", 0), preparationJSON("d", "queued", 0)}
+	for _, items := range [][]json.RawMessage{running, nil} {
+		if err := s.recordPreparations(context.Background(), items, true, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	files := func() map[string]*preparedFile {
+		recorder := httptest.NewRecorder()
+		app.nodeJobsJSON(recorder, httptest.NewRequest(http.MethodGet, "/api/jobs/preparations", nil))
+		var response struct{ Items []nodeJobEntry }
+		if err := json.Unmarshal(recorder.Body.Bytes(), &response); err != nil || len(response.Items) != 4 {
+			t.Fatal(err, recorder.Body.String())
+		}
+		found := map[string]*preparedFile{}
+		for _, entry := range response.Items {
+			found[entry.ID] = entry.File
+		}
+		return found
+	}
+	found := files()
+	if a := found["a"]; a == nil || a.State != "cached" || a.ExpiresAt == "" || a.Finished != 1 {
+		t.Errorf("ready file: %+v", a)
+	}
+	if found["b"] == nil || found["b"].State != "expired" || found["c"] == nil || found["c"].State != "missing" || found["d"] != nil {
+		t.Errorf("files: %+v", found)
+	}
+	failing = true
+	app.cache.entries = map[string]cacheEntry{}
+	if found = files(); found["a"] != nil || found["c"] != nil {
+		t.Errorf("files without Silo's answer: %+v", found)
+	}
+}

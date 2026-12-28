@@ -170,6 +170,7 @@ type nodeJobEntry struct {
 	FinishedAt *int64          `json:"finished_at,omitempty"`
 	Job        json.RawMessage `json:"job,omitempty"`
 	Stream     *nodeStream     `json:"stream,omitempty"`
+	File       *preparedFile   `json:"file,omitempty"` // a finished preparation's file, when Silo reports it
 }
 
 type nodeStream struct {
@@ -207,6 +208,7 @@ type nodeStream struct {
 // the node's download preparations and streams, newest first. Streams are
 // matched by the node's name, which is what the play store keeps. before and
 // after name the last row already shown; several jobs can share its time.
+// GET /api/jobs/preparations serves every preparation, wherever it ran.
 func (a *application) nodeJobsJSON(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")
@@ -216,7 +218,10 @@ func (a *application) nodeJobsJSON(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	query := r.URL.Query()
-	name := strings.TrimSpace(query.Get("name"))
+	name := ""
+	if id != "" {
+		name = strings.TrimSpace(query.Get("name"))
+	}
 	limit, _ := strconv.Atoi(query.Get("limit"))
 	if limit <= 0 || limit > 200 {
 		limit = 30
@@ -235,6 +240,7 @@ func (a *application) nodeJobsJSON(w http.ResponseWriter, r *http.Request) {
 	if more {
 		items = items[:limit]
 	}
+	a.addPreparedFiles(r.Context(), items)
 	_ = json.NewEncoder(w).Encode(struct {
 		Available bool           `json:"available"`
 		More      bool           `json:"more"`
@@ -244,16 +250,17 @@ func (a *application) nodeJobsJSON(w http.ResponseWriter, r *http.Request) {
 
 // nodeJobs reads up to limit+1 rows of both kinds, newest first. Rows sharing
 // a time are ordered preparations first, then by id; after ("kind:id") is the
-// last row of the previous page, at the time before.
+// last row of the previous page, at the time before. Without a node it reads
+// every preparation and no streams.
 func (s *store) nodeJobs(ctx context.Context, nodeID, nodeName string, before int64, after string, limit int) ([]nodeJobEntry, error) {
 	entries := []nodeJobEntry{}
 	afterKind, afterID, _ := strings.Cut(after, ":")
 	afterPlay, _ := strconv.ParseInt(afterID, 10, 64)
 	rows, err := s.db.QueryContext(ctx, `SELECT id, state, COALESCE(finished_at, last_seen), created_at, started_at, finished_at, data
 		FROM node_jobs
-		WHERE (node_id = ? OR (node_id IS NULL AND ? <> '' AND node_name = ?)) AND COALESCE(finished_at, last_seen) <= ?
+		WHERE (? = '' OR node_id = ? OR (node_id IS NULL AND ? <> '' AND node_name = ?)) AND COALESCE(finished_at, last_seen) <= ?
 			AND (COALESCE(finished_at, last_seen) < ? OR (? = 'preparation' AND id > ?))
-		ORDER BY COALESCE(finished_at, last_seen) DESC, id LIMIT ?`, nodeID, nodeName, nodeName, before, before, afterKind, afterID, limit+1)
+		ORDER BY COALESCE(finished_at, last_seen) DESC, id LIMIT ?`, nodeID, nodeID, nodeName, nodeName, before, before, afterKind, afterID, limit+1)
 	if err != nil {
 		return nil, err
 	}

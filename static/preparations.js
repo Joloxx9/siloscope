@@ -289,7 +289,7 @@ const Preparations = (() => {
     return items;
   }
 
-  return { set, forNode, card, details, detailList, stopButton, progressBar, stateBadge, title, subtitle, timing, estimatedSize, sizeText, codec, channels, bitrate, span, element };
+  return { set, forNode, card, details, detailList, stopButton, progressBar, stateBadge, title, subtitle, timing, estimatedSize, sizeText, codec, channels, bytes, bitrate, span, element };
 })();
 
 if (typeof module !== "undefined") module.exports = Preparations;
