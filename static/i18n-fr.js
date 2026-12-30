@@ -36,6 +36,10 @@ const I18N_TEXT = {
    "lecture",
    "lectures"
   ],
+  "pełne obejrzenie": [
+   "visionnage complet",
+   "visionnages complets"
+  ],
   "plik": [
    "fichier",
    "fichiers"
@@ -483,6 +487,7 @@ const I18N_TEXT = {
   "Mniej": "Moins",
   "Więcej": "Plus",
   "Odtworzenia": "Lectures",
+  "Pełne obejrzenia": "Visionnages complets",
   "Czas oglądania": "Temps de visionnage",
   "Urządzenia": "Appareils",
   "Jakość strumieni": "Qualité des flux",
@@ -536,7 +541,7 @@ const I18N_TEXT = {
   "Wszystko zostało odtworzone co najmniej raz": "Tout a été lu au moins une fois",
   "Szukaj użytkowników": "Rechercher des utilisateurs",
   "Sortuj użytkowników": "Trier les utilisateurs",
-  "Najwięcej odtworzeń": "Le plus de lectures",
+  "Najwięcej obejrzeń": "Le plus de visionnages",
   "Najdłużej oglądający": "Le plus de temps de visionnage",
   "Ostatnia aktywność": "Dernière activité",
   "Brak pasujących użytkowników": "Aucun utilisateur correspondant",

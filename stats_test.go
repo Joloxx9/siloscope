@@ -43,7 +43,7 @@ func TestStatsCountsGroupsFiltersShortPlaysAndFindsPeak(t *testing.T) {
 		}
 	}
 	add("a", sam, base, 30, 1, "direct_play")                     // play 1 starts
-	add("b", sam, base.Add(40*time.Minute), 60, 1, "direct_play") // resumed: same group, counts once
+	add("b", sam, base.Add(40*time.Minute), 60, 1, "direct_play") // resumed: another play of the same viewing
 	add("c", jo, base.Add(10*time.Minute), 20, 0, "transcode")    // overlaps a: two streams at once
 	add("d", jo, base.Add(3*time.Hour), 0.1, 0, "transcode")      // 6 seconds: ignored
 
@@ -52,20 +52,20 @@ func TestStatsCountsGroupsFiltersShortPlaysAndFindsPeak(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if payload.Totals.Plays != 2 || payload.Totals.Users != 2 || payload.Totals.Titles != 1 {
-		t.Fatalf("totals = %+v, want 2 plays, 2 users, 1 title", payload.Totals)
+	if payload.Totals.Plays != 3 || payload.Totals.Viewings != 2 || payload.Totals.Users != 2 || payload.Totals.Titles != 1 {
+		t.Fatalf("totals = %+v, want 3 plays, 2 full viewings, 2 users, 1 title", payload.Totals)
 	}
-	if payload.Methods["direct_play"] != 1 || payload.Methods["transcode"] != 1 {
+	if payload.Methods["direct_play"] != 2 || payload.Methods["transcode"] != 1 {
 		t.Fatalf("methods = %v", payload.Methods)
 	}
 	if payload.Peak.Streams != 2 || payload.Peak.Transcodes != 1 {
 		t.Fatalf("peak = %+v, want 2 streams, 1 transcode", payload.Peak)
 	}
-	// Both plays started after midnight Monday, London time.
-	if payload.ByWeekday[0] != 2 || payload.ByHour[0] != 2 || payload.ByWeekdayHour[0][0] != 2 {
-		t.Fatalf("weekday %v hour %v, want both plays on Monday 00:xx London time", payload.ByWeekday, payload.ByHour)
+	// Every play started after midnight Monday, London time.
+	if payload.ByWeekday[0] != 3 || payload.ByHour[0] != 2 || payload.ByHour[1] != 1 || payload.ByWeekdayHour[0][0] != 2 {
+		t.Fatalf("weekday %v hour %v, want three plays on Monday from 00:xx London time", payload.ByWeekday, payload.ByHour)
 	}
-	if len(payload.TopMovies) != 1 || payload.TopMovies[0].Plays != 2 || payload.TopMovies[0].Users != 2 {
+	if len(payload.TopMovies) != 1 || payload.TopMovies[0].Viewings != 2 || payload.TopMovies[0].Users != 2 {
 		t.Fatalf("top movies = %+v", payload.TopMovies)
 	}
 }
@@ -285,14 +285,14 @@ func TestTitleStats(t *testing.T) {
 	if err := json.Unmarshal(recorder.Body.Bytes(), &title); err != nil {
 		t.Fatal(err)
 	}
-	if title.Kind != "show" || title.Totals.Plays != 4 || title.Totals.Viewers != 2 || title.Totals.Completions != 4 || title.Totals.Rewatches != 1 {
-		t.Fatalf("title = %+v, want a show with 4 plays, 2 viewers, 4 completions, 1 rewatch", title.Totals)
+	if title.Kind != "show" || title.Totals.Plays != 5 || title.Totals.Viewings != 4 || len(title.Recent) != 5 || title.Totals.Viewers != 2 || title.Totals.Completions != 4 || title.Totals.Rewatches != 1 {
+		t.Fatalf("title = %+v, want a show with 5 plays, 4 full viewings, 2 viewers, 4 completions, 1 rewatch", title.Totals)
 	}
 	if len(title.Viewers) != 2 || title.Viewers[0].Name != "Jo" || title.Viewers[1].Completed != 2 || title.Viewers[1].Rewatches != 1 || title.Viewers[1].LastEpisode != "S1 E1" {
 		t.Fatalf("viewers = %+v, want Jo (latest) then Sam with 2 episodes, 1 rewatch, last S1 E1", title.Viewers)
 	}
-	if len(title.Episodes) != 2 || title.Episodes[0].Label != "S1 E1" || title.Episodes[0].Plays != 3 || title.Episodes[0].Viewers != 2 {
-		t.Fatalf("episodes = %+v, want S1 E1 first with 3 plays by 2 viewers", title.Episodes)
+	if len(title.Episodes) != 2 || title.Episodes[0].Label != "S1 E1" || title.Episodes[0].Viewings != 3 || title.Episodes[0].Viewers != 2 {
+		t.Fatalf("episodes = %+v, want S1 E1 first with 3 viewings by 2 viewers", title.Episodes)
 	}
 
 	recorder = httptest.NewRecorder()

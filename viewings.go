@@ -9,8 +9,9 @@ import (
 
 // A viewing is one person getting through one movie or episode, however many
 // sittings it takes: ten sittings of 6% are one viewing at 60%. History shows
-// one row per viewing, and stats count a viewing as a play once its sittings
-// add up to countedPercent of the runtime.
+// one row per viewing. Stats count every sitting as a play, and a viewing as a
+// full one, which is what ranks titles and people, once its sittings add up to
+// countedPercent of the runtime.
 //
 // Viewings are worked out from the stored attempts on every read, so the rule
 // applies to old history too and nothing in the database depends on it.
@@ -33,9 +34,16 @@ type viewing struct {
 	paused        float64
 	percent       sql.NullFloat64 // total watched; null when the runtime is unknown
 	finished      bool
-	counted       int64 // the attempt that made it count as a play, 0 while it does not
+	counted       int64 // the attempt that made it a full viewing, 0 while it is not
 	furthest      float64
 	siloDone      bool // Silo marked an attempt completed, by its position
+	steps         map[int64]viewingStep
+}
+
+// viewingStep is how far a viewing had got after one of its attempts.
+type viewingStep struct {
+	percent  sql.NullFloat64
+	finished bool
 }
 
 // loadViewings groups every stored attempt, returning the viewings oldest
@@ -83,7 +91,7 @@ func (s *store) loadViewings(ctx context.Context) ([]*viewing, map[int64]*viewin
 			}
 		}
 		if view == nil {
-			view = &viewing{id: id, started: started, latest: id}
+			view = &viewing{id: id, started: started, latest: id, steps: map[int64]viewingStep{}}
 			current[key] = view
 			list = append(list, view)
 		}
@@ -122,6 +130,7 @@ func (s *store) loadViewings(ctx context.Context) ([]*viewing, map[int64]*viewin
 		if view.counted == 0 && counts {
 			view.counted = id
 		}
+		view.steps[id] = viewingStep{view.percent, view.finished}
 	}
 	return list, byPlay, rows.Err()
 }

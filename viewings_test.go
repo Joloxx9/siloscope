@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// Sittings of one title add up to one viewing, which counts as a play once
+// Sittings of one title add up to one viewing, which counts as a full one once
 // they reach 80% of the runtime.
 func TestSittingsAddUpToOneViewing(t *testing.T) {
 	s, err := openStore(filepath.Join(t.TempDir(), "siloscope.db"))
@@ -56,8 +56,8 @@ func TestSittingsAddUpToOneViewing(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if payload.Totals.Plays != plays {
-			t.Errorf("%s: %d plays, want %d", step, payload.Totals.Plays, plays)
+		if payload.Totals.Viewings != plays {
+			t.Errorf("%s: %d full viewings, want %d", step, payload.Totals.Viewings, plays)
 		}
 		recorder := httptest.NewRecorder()
 		app.activityJSON(recorder, httptest.NewRequest("GET", "/api/activity", nil))
@@ -83,6 +83,19 @@ func TestSittingsAddUpToOneViewing(t *testing.T) {
 	sit("b", "Film", "p1", 60, 22, false)
 	check("82%", 1, row{"Film", 82, true, 11, 4920})
 	sit("c", "Film", "p1", 82, 18, true)
+	recorder := httptest.NewRecorder()
+	app.titleStatsJSON(recorder, httptest.NewRequest("GET", "/api/stats/title?key=movie:film&range=30d", nil))
+	var title titleStats
+	if err := json.Unmarshal(recorder.Body.Bytes(), &title); err != nil {
+		t.Fatal(err)
+	}
+	if title.Totals.Plays != 12 || title.Totals.Viewings != 1 || title.Viewers[0].Plays != 12 || title.Viewers[0].Viewings != 1 {
+		t.Errorf("title totals %+v, viewers %+v, want 12 plays and 1 full viewing", title.Totals, title.Viewers)
+	}
+	// The title lists every play, with how far the viewing had got by then.
+	if len(title.Recent) != 12 || !title.Recent[0].Watched || title.Recent[2].Watched || int(*title.Recent[2].Percent+0.5) != 60 {
+		t.Errorf("title plays %+v", title.Recent)
+	}
 	check("the credits", 1, row{"Film", 100, true, 12, 6000})
 	sit("d", "Film", "p1", 0, 10, false)
 	check("started again", 1, row{"Film", 10, false, 1, 600}, row{"Film", 100, true, 12, 6000})

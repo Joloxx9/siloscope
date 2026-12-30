@@ -36,6 +36,10 @@ const I18N_TEXT = {
    "play",
    "plays"
   ],
+  "pełne obejrzenie": [
+   "full viewing",
+   "full viewings"
+  ],
   "plik": [
    "file",
    "files"
@@ -483,6 +487,7 @@ const I18N_TEXT = {
   "Mniej": "Less",
   "Więcej": "More",
   "Odtworzenia": "Plays",
+  "Pełne obejrzenia": "Full viewings",
   "Czas oglądania": "Watch time",
   "Urządzenia": "Devices",
   "Jakość strumieni": "Stream quality",
@@ -536,7 +541,7 @@ const I18N_TEXT = {
   "Wszystko zostało odtworzone co najmniej raz": "Everything has been played at least once",
   "Szukaj użytkowników": "Search users",
   "Sortuj użytkowników": "Sort users",
-  "Najwięcej odtworzeń": "Most plays",
+  "Najwięcej obejrzeń": "Most viewings",
   "Najdłużej oglądający": "Most watch time",
   "Ostatnia aktywność": "Last active",
   "Brak pasujących użytkowników": "No users match",

@@ -36,6 +36,10 @@ const I18N_TEXT = {
    "reproducción",
    "reproducciones"
   ],
+  "pełne obejrzenie": [
+   "visionado completo",
+   "visionados completos"
+  ],
   "plik": [
    "archivo",
    "archivos"
@@ -483,6 +487,7 @@ const I18N_TEXT = {
   "Mniej": "Menos",
   "Więcej": "Más",
   "Odtworzenia": "Reproducciones",
+  "Pełne obejrzenia": "Visionados completos",
   "Czas oglądania": "Tiempo de visionado",
   "Urządzenia": "Dispositivos",
   "Jakość strumieni": "Calidad de las transmisiones",
@@ -536,7 +541,7 @@ const I18N_TEXT = {
   "Wszystko zostało odtworzone co najmniej raz": "Todo se ha reproducido al menos una vez",
   "Szukaj użytkowników": "Buscar usuarios",
   "Sortuj użytkowników": "Ordenar usuarios",
-  "Najwięcej odtworzeń": "Más reproducciones",
+  "Najwięcej obejrzeń": "Más visionados",
   "Najdłużej oglądający": "Más tiempo de visionado",
   "Ostatnia aktywność": "Última actividad",
   "Brak pasujących użytkowników": "Ningún usuario coincide",

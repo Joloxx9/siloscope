@@ -15,9 +15,11 @@ import (
 // server has thousands of plays, not millions, and one pass keeps every chart
 // consistent with the same filters.
 //
-// A play is one viewing (viewings.go) watched to at least 80%, however many
-// sittings it took, and falls on the sitting that got it there. Watch time
-// includes unfinished viewings. Attempts under 30 seconds are ignored.
+// Every attempt of at least 30 seconds is a play. A full viewing is one viewing
+// (viewings.go) watched to at least 80%, however many plays it took, and falls
+// on the play that got it there. Activity counts plays; titles, episodes and
+// people rank by full viewings, so opening a film ten times does not make it
+// popular.
 
 const minimumPlaySeconds = 30
 
@@ -39,7 +41,9 @@ type statsPlay struct {
 	watched                    bool            // the viewing is finished
 	percent                    sql.NullFloat64 // the viewing's total
 	viewSeconds                float64         // the viewing's total
-	counts                     bool            // this attempt made its viewing count as a play
+	counts                     bool            // this attempt made its viewing a full one
+	step                       viewingStep     // the viewing right after this attempt
+	attempts                   int             // the viewing's plays so far
 	// Stream quality (quality.go).
 	reasons, hwEncode    string
 	sourceRes, streamRes string
@@ -157,6 +161,7 @@ func (app *application) loadStatsPlays(request *http.Request, r statsRange, sour
 		if view := viewings[play.id]; view != nil {
 			play.group, play.watched, play.percent, play.viewSeconds = view.id, view.finished, view.percent, view.played
 			play.counts = view.counted == play.id
+			play.step, play.attempts = view.steps[play.id], view.attempts
 		}
 		// A play only counts once it has been watched for a while, even while it
 		// is still open: a session paused right after it started is not a play.
@@ -181,19 +186,20 @@ type concurrencyBucket struct {
 }
 
 type rankedTitle struct {
-	Key    string `json:"key"` // a title page's key (titleKey)
-	Title  string `json:"title"`
-	Poster string `json:"poster_url,omitempty"`
-	Plays  int    `json:"plays"`
-	Users  int    `json:"users"`
-	people map[int64]bool
-	groups map[int64]bool
+	Key      string `json:"key"` // a title page's key (titleKey)
+	Title    string `json:"title"`
+	Poster   string `json:"poster_url,omitempty"`
+	Viewings int    `json:"viewings"`
+	Users    int    `json:"users"`
+	people   map[int64]bool
+	groups   map[int64]bool
 }
 
 type rankedPerson struct {
 	PersonID     int64           `json:"person_id"`
 	Name         string          `json:"name"`
 	Plays        int             `json:"plays"`
+	Viewings     int             `json:"viewings"`
 	WatchSeconds float64         `json:"watch_seconds"`
 	Profiles     []rankedProfile `json:"profiles,omitempty"`
 	profiles     map[string]*rankedProfile
@@ -203,6 +209,7 @@ type rankedPerson struct {
 type rankedProfile struct {
 	Name         string  `json:"name"`
 	Plays        int     `json:"plays"`
+	Viewings     int     `json:"viewings"`
 	WatchSeconds float64 `json:"watch_seconds"`
 }
 
@@ -240,6 +247,7 @@ type statsPayload struct {
 
 type statsTotals struct {
 	Plays        int     `json:"plays"`
+	Viewings     int     `json:"viewings"`
 	WatchSeconds float64 `json:"watch_seconds"`
 	Users        int     `json:"users"`
 	Titles       int     `json:"titles"`
@@ -268,6 +276,7 @@ type recentPlay struct {
 	Percent      *float64 `json:"percent_complete,omitempty"`
 	Watched      bool     `json:"watched"`
 	Active       bool     `json:"active"`
+	Plays        int      `json:"plays,omitempty"` // of the whole viewing; absent when the row is a single play
 }
 
 type personDetail struct {
@@ -314,7 +323,7 @@ func titleKeyFor(mediaType, title, seriesTitle string, hasEpisode bool) (string,
 func rankTitles(titles map[string]*rankedTitle, byUsers bool, limit int) []*rankedTitle {
 	list := make([]*rankedTitle, 0, len(titles))
 	for _, title := range titles {
-		title.Plays = len(title.groups)
+		title.Viewings = len(title.groups)
 		title.Users = len(title.people)
 		list = append(list, title)
 	}
@@ -323,8 +332,8 @@ func rankTitles(titles map[string]*rankedTitle, byUsers bool, limit int) []*rank
 		if byUsers && a.Users != b.Users {
 			return a.Users > b.Users
 		}
-		if a.Plays != b.Plays {
-			return a.Plays > b.Plays
+		if a.Viewings != b.Viewings {
+			return a.Viewings > b.Viewings
 		}
 		return a.Title < b.Title
 	})
@@ -351,7 +360,6 @@ func (app *application) buildStats(request *http.Request, personID int64) (stats
 	movies, shows := map[string]*rankedTitle{}, map[string]*rankedTitle{}
 	persons := map[int64]*rankedPerson{}
 	platforms := map[string]*rankedName{}
-	platformGroups := map[string]map[int64]bool{}
 
 	for _, play := range plays {
 		started := time.UnixMilli(play.started).In(r.location)
@@ -360,14 +368,15 @@ func (app *application) buildStats(request *http.Request, personID int64) (stats
 		}
 		payload.Totals.WatchSeconds += play.watchSeconds
 
+		payload.Totals.Plays++
 		if play.counts {
-			payload.Totals.Plays++
-			payload.ByWeekday[(int(started.Weekday())+6)%7]++
-			payload.ByHour[started.Hour()]++
-			payload.ByWeekdayHour[(int(started.Weekday())+6)%7][started.Hour()]++
-			if _, ok := payload.Methods[play.method]; ok {
-				payload.Methods[play.method]++
-			}
+			payload.Totals.Viewings++
+		}
+		payload.ByWeekday[(int(started.Weekday())+6)%7]++
+		payload.ByHour[started.Hour()]++
+		payload.ByWeekdayHour[(int(started.Weekday())+6)%7][started.Hour()]++
+		if _, ok := payload.Methods[play.method]; ok {
+			payload.Methods[play.method]++
 		}
 
 		if key, name, isShow := titleKey(play); key != "" && play.counts {
@@ -396,8 +405,9 @@ func (app *application) buildStats(request *http.Request, personID int64) (stats
 				person = &rankedPerson{PersonID: play.personID, Name: play.personName}
 				persons[play.personID] = person
 			}
+			person.Plays++
 			if play.counts {
-				person.Plays++
+				person.Viewings++
 			}
 			person.WatchSeconds += play.watchSeconds
 			if person.profiles == nil {
@@ -409,19 +419,19 @@ func (app *application) buildStats(request *http.Request, personID int64) (stats
 				profile = &rankedProfile{Name: name}
 				person.profiles[name] = profile
 			}
+			profile.Plays++
 			if play.counts {
-				profile.Plays++
+				profile.Viewings++
 			}
 			profile.WatchSeconds += play.watchSeconds
 		}
 
-		if platform := firstNonEmpty(play.platform, play.client); platform != "" && play.counts {
+		if platform := firstNonEmpty(play.platform, play.client); platform != "" {
 			key := strings.ToLower(platform)
 			if platforms[key] == nil {
 				platforms[key] = &rankedName{Name: displayPlatform(platform)}
-				platformGroups[key] = map[int64]bool{}
 			}
-			platformGroups[key][play.group] = true
+			platforms[key].Plays++
 		}
 
 		if deviceName := firstNonEmpty(play.device, play.client); deviceName != "" {
@@ -431,9 +441,7 @@ func (app *application) buildStats(request *http.Request, personID int64) (stats
 				device = &deviceSummary{Name: deviceName, Platform: displayPlatform(play.platform), Source: play.source}
 				devices[key] = device
 			}
-			if play.counts {
-				device.Plays++
-			}
+			device.Plays++
 			device.LastSeen = max(device.LastSeen, play.started)
 		}
 		if play.ip != "" {
@@ -442,9 +450,7 @@ func (app *application) buildStats(request *http.Request, personID int64) (stats
 				address = &addressSummary{IP: play.ip, Location: play.location}
 				addresses[play.ip] = address
 			}
-			if play.counts {
-				address.Plays++
-			}
+			address.Plays++
 			address.LastSeen = max(address.LastSeen, play.started)
 		}
 	}
@@ -461,8 +467,7 @@ func (app *application) buildStats(request *http.Request, personID int64) (stats
 		payload.Quality.Bandwidth, payload.Quality.PeakBandwidth = app.bandwidthSeries(request.Context(), r, source, payload.OverTime)
 	}
 
-	for key, name := range platforms {
-		name.Plays = len(platformGroups[key])
+	for _, name := range platforms {
 		payload.Platforms = append(payload.Platforms, *name)
 	}
 	sort.Slice(payload.Platforms, func(i, j int) bool {
@@ -482,12 +487,18 @@ func (app *application) buildStats(request *http.Request, personID int64) (stats
 		person.Profiles = sortedProfiles(person.profiles)
 		payload.TopUsers = append(payload.TopUsers, *person)
 	}
-	sort.Slice(payload.TopUsers, func(i, j int) bool { return payload.TopUsers[i].Plays > payload.TopUsers[j].Plays })
+	sort.Slice(payload.TopUsers, func(i, j int) bool {
+		a, b := payload.TopUsers[i], payload.TopUsers[j]
+		if a.Viewings != b.Viewings {
+			return a.Viewings > b.Viewings
+		}
+		return a.WatchSeconds > b.WatchSeconds
+	})
 	if len(payload.TopUsers) > 5 {
 		payload.TopUsers = payload.TopUsers[:5]
 	}
 
-	payload.Recent = recentPlays(plays, 10)
+	payload.Recent = recentPlays(plays, 10, false)
 
 	if personID > 0 {
 		for _, device := range devices {
@@ -531,9 +542,7 @@ func playsOverTime(plays []statsPlay, r statsRange, from *time.Time) []statsBuck
 			buckets[start.Unix()] = bucket
 		}
 		bucket.WatchSeconds += play.watchSeconds
-		if play.counts {
-			bucket.Plays++
-		}
+		bucket.Plays++
 	}
 	var series []statsBucket
 	for t := r.bucketStart(*from); !t.After(r.to); t = r.nextBucket(t) {
@@ -546,28 +555,29 @@ func playsOverTime(plays []statsPlay, r statsRange, from *time.Time) []statsBuck
 	return series
 }
 
-// sortedProfiles orders a profile breakdown by plays, then name.
+// sortedProfiles orders a profile breakdown by full viewings, then name.
 func sortedProfiles(profiles map[string]*rankedProfile) []rankedProfile {
 	list := make([]rankedProfile, 0, len(profiles))
 	for _, profile := range profiles {
 		list = append(list, *profile)
 	}
 	sort.Slice(list, func(i, j int) bool {
-		if list[i].Plays != list[j].Plays {
-			return list[i].Plays > list[j].Plays
+		if list[i].Viewings != list[j].Viewings {
+			return list[i].Viewings > list[j].Viewings
 		}
 		return list[i].Name < list[j].Name
 	})
 	return list
 }
 
-// recentPlays lists the latest viewings, finished or not, newest first.
-func recentPlays(plays []statsPlay, limit int) []recentPlay {
+// recentPlays lists the latest viewings, finished or not, newest first. With
+// each, it lists every play instead, with how far the viewing had got by then.
+func recentPlays(plays []statsPlay, limit int, each bool) []recentPlay {
 	var recent []recentPlay
 	seenGroups := map[int64]bool{}
 	for index := len(plays) - 1; index >= 0 && len(recent) < limit; index-- {
 		play := plays[index]
-		if seenGroups[play.group] {
+		if !each && seenGroups[play.group] {
 			continue
 		}
 		seenGroups[play.group] = true
@@ -578,8 +588,14 @@ func recentPlays(plays []statsPlay, limit int) []recentPlay {
 		if play.seriesTitle != "" {
 			entry.Subtitle = strings.TrimSpace(strings.Trim(episodeLabel(play)+" · "+play.episodeTitle, " ·"))
 		}
-		if play.percent.Valid {
-			entry.Percent = &play.percent.Float64
+		percent := play.percent
+		if each {
+			percent, entry.Watched, entry.WatchSeconds = play.step.percent, play.step.finished, play.watchSeconds
+		} else {
+			entry.Plays = play.attempts
+		}
+		if percent.Valid {
+			entry.Percent = &percent.Float64
 		}
 		recent = append(recent, entry)
 	}
@@ -708,6 +724,7 @@ type userSummary struct {
 	Name         string   `json:"name"`
 	Sources      []string `json:"sources"`
 	Plays        int      `json:"plays"`
+	Viewings     int      `json:"viewings"`
 	WatchSeconds float64  `json:"watch_seconds"`
 	Titles       int      `json:"titles"`
 	Devices      int      `json:"devices"`
@@ -779,8 +796,9 @@ func (app *application) usersJSON(writer http.ResponseWriter, request *http.Requ
 		if device := firstNonEmpty(play.device, play.client); device != "" {
 			devices[play.personID][play.source+"|"+strings.ToLower(device)] = true
 		}
+		summary.Plays++
 		if play.counts {
-			summary.Plays++
+			summary.Viewings++
 		}
 		if play.profile != "" {
 			if summary.profiles == nil {
@@ -791,8 +809,9 @@ func (app *application) usersJSON(writer http.ResponseWriter, request *http.Requ
 				profile = &rankedProfile{Name: play.profile}
 				summary.profiles[play.profile] = profile
 			}
+			profile.Plays++
 			if play.counts {
-				profile.Plays++
+				profile.Viewings++
 			}
 			profile.WatchSeconds += play.watchSeconds
 		}
@@ -806,8 +825,8 @@ func (app *application) usersJSON(writer http.ResponseWriter, request *http.Requ
 		summary.Profiles = sortedProfiles(summary.profiles)
 	}
 	sort.Slice(list, func(i, j int) bool {
-		if list[i].Plays != list[j].Plays {
-			return list[i].Plays > list[j].Plays
+		if list[i].Viewings != list[j].Viewings {
+			return list[i].Viewings > list[j].Viewings
 		}
 		return strings.ToLower(list[i].Name) < strings.ToLower(list[j].Name)
 	})

@@ -19,7 +19,7 @@ const MonitorStats = (() => {
   const WEEKDAYS = ["pon", "wt", "śr", "czw", "pt", "sob", "nd"];
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 
-  const state = { renaming: false, renameDraft: "", renameError: "", renameSaving: false, people: [], notice: "", view: "overview", range: "7d", source: "all", person: null, profile: "", title: null, titleFrom: null, titleData: null, data: null, users: null, libraries: null, sort: "plays", query: "", loading: false, error: "" };
+  const state = { renaming: false, renameDraft: "", renameError: "", renameSaving: false, people: [], notice: "", view: "overview", range: "7d", source: "all", person: null, profile: "", title: null, titleFrom: null, titleData: null, data: null, users: null, libraries: null, sort: "viewings", query: "", loading: false, error: "" };
   let request = 0;
 
   function make(tag, className, text) {
@@ -71,6 +71,7 @@ const MonitorStats = (() => {
 
   const PLURALS = {
     device: ["urządzenie", "urządzenia", "urządzeń"], episode: ["odcinek", "odcinki", "odcinków"], play: ["odtworzenie", "odtworzenia", "odtworzeń"],
+    viewing: ["pełne obejrzenie", "pełne obejrzenia", "pełnych obejrzeń"],
     rewatch: ["powtórka", "powtórki", "powtórek"], stream: ["strumień", "strumienie", "strumieni"], title: ["tytuł", "tytuły", "tytułów"], transcode: ["transkodowanie", "transkodowania", "transkodowań"],
   };
 
@@ -361,7 +362,7 @@ const MonitorStats = (() => {
 
   function statTiles(totals, includeUsers) {
     const grid = make("div", "stats-tiles");
-    const tiles = [["Odtworzenia", totals.plays.toLocaleString((globalThis.I18N_LOCALE || "pl-PL")), "plays"], ["Czas oglądania", duration(totals.watch_seconds), "time"]];
+    const tiles = [["Odtworzenia", totals.plays.toLocaleString((globalThis.I18N_LOCALE || "pl-PL")), "plays"], ["Pełne obejrzenia", totals.viewings.toLocaleString((globalThis.I18N_LOCALE || "pl-PL")), "viewings"], ["Czas oglądania", duration(totals.watch_seconds), "time"]];
     if (includeUsers) tiles.push(["Użytkownicy", totals.users.toLocaleString((globalThis.I18N_LOCALE || "pl-PL")), "users"]);
     tiles.push(["Tytuły", totals.titles.toLocaleString((globalThis.I18N_LOCALE || "pl-PL")), "titles"]);
     if (!includeUsers) tiles.push(["Urządzenia", totals.devices.toLocaleString((globalThis.I18N_LOCALE || "pl-PL")), "devices"]);
@@ -597,6 +598,7 @@ const MonitorStats = (() => {
       const meta = make("span", "stats-recent-meta");
       const progress = play.active ? "is-active" : play.watched ? "is-watched" : "is-partial";
       meta.append(make("span", `stats-chip ${progress}`, play.active ? "Ogląda" : play.watched ? "Obejrzane" : play.percent_complete != null ? `${Math.round(play.percent_complete)}%` : duration(play.watch_seconds)));
+      if (play.plays > 1) meta.append(make("span", "stats-method is-plain", plural(play.plays, "play")));
       if (play.method) meta.append(make("span", `stats-method method-${play.method}`, METHOD_LABELS[play.method] || play.method));
       row.append(poster(play.poster_url, "stats-poster small"), copy, meta);
       list.append(row);
@@ -783,8 +785,8 @@ const MonitorStats = (() => {
 
   function renderTitle(data) {
     const tiles = make("div", "stats-tiles");
-    for (const [label, value] of [["Odtworzenia", data.totals.plays.toLocaleString((globalThis.I18N_LOCALE || "pl-PL"))], ["Czas oglądania", duration(data.totals.watch_seconds)], ["Widzowie", data.totals.viewers.toLocaleString((globalThis.I18N_LOCALE || "pl-PL"))], ["Powtórki", data.totals.rewatches.toLocaleString((globalThis.I18N_LOCALE || "pl-PL"))]]) {
-      const tile = make("div", "stats-tile");
+    for (const [label, value, kind] of [["Odtworzenia", data.totals.plays.toLocaleString((globalThis.I18N_LOCALE || "pl-PL")), "plays"], ["Pełne obejrzenia", data.totals.viewings.toLocaleString((globalThis.I18N_LOCALE || "pl-PL")), "viewings"], ["Czas oglądania", duration(data.totals.watch_seconds), "time"], ["Widzowie", data.totals.viewers.toLocaleString((globalThis.I18N_LOCALE || "pl-PL")), "users"], ["Powtórki", data.totals.rewatches.toLocaleString((globalThis.I18N_LOCALE || "pl-PL")), "rewatches"]]) {
+      const tile = make("div", `stats-tile stats-tile-${kind}`);
       tile.append(make("strong", "stats-tile-value", value), make("span", "stats-tile-label", label));
       tiles.append(tile);
     }
@@ -811,7 +813,7 @@ const MonitorStats = (() => {
       plays.append(lineChart([{ label: "Odtworzenia", color: COLORS.series, value: point => point.plays }], data.plays_over_time, data.bucket, value => String(value)));
       content.push(plays);
     }
-    if (data.kind === "show") content.push(rankedBars("Najczęściej oglądane odcinki", (data.episodes || []).map(episode => ({ name: episode.label, plays: episode.plays })), "play"));
+    if (data.kind === "show") content.push(rankedBars("Najczęściej oglądane odcinki", (data.episodes || []).map(episode => ({ name: episode.label, plays: episode.viewings })), "viewing"));
     content.push(methodCard(data.methods || {}), recentList("Odtworzenia", data.recent, true));
     return content;
   }
@@ -820,11 +822,11 @@ const MonitorStats = (() => {
     const content = [statTiles(data.totals, true), ...overTimeCards(data, true), ...qualityCards(data.quality, true)];
     content.push(
       rankedBars("Najpopularniejsze platformy", data.platforms, "play"),
-      topList("Najczęściej oglądane filmy", data.top_movies, "plays", "Odtworzenia", openTitleItem),
+      topList("Najczęściej oglądane filmy", data.top_movies, "viewings", "Pełne obejrzenia", openTitleItem),
       topList("Najpopularniejsze filmy", data.popular_movies, "users", "Użytkownicy", openTitleItem),
-      topList("Najczęściej oglądane seriale", data.top_shows, "plays", "Odtworzenia", openTitleItem),
+      topList("Najczęściej oglądane seriale", data.top_shows, "viewings", "Pełne obejrzenia", openTitleItem),
       topList("Najpopularniejsze seriale", data.popular_shows, "users", "Użytkownicy", openTitleItem),
-      topList("Najbardziej aktywni użytkownicy", (data.top_users || []).map(user => ({ ...user, title: user.name })), "plays", "Odtworzenia", user => openPerson(user.person_id), false,
+      topList("Najbardziej aktywni użytkownicy", (data.top_users || []).map(user => ({ ...user, title: user.name })), "viewings", "Pełne obejrzenia", user => openPerson(user.person_id), false,
         user => namedProfiles(user.name, user.profiles)),
       recentList("Ostatnio oglądane", data.recent, true),
     );
@@ -869,6 +871,7 @@ const MonitorStats = (() => {
       ["Rozmiar", size(library.bytes)],
       ["Dodane", tv ? plural(library.added_episodes, "episode") : plural(library.added_titles, tv ? "show" : "movie")],
       ["Odtworzenia", library.plays.toLocaleString((globalThis.I18N_LOCALE || "pl-PL"))],
+      ["Pełne obejrzenia", library.viewings.toLocaleString((globalThis.I18N_LOCALE || "pl-PL"))],
       ["Czas oglądania", duration(library.watch_seconds)],
       ["Widzowie", library.viewers.toLocaleString((globalThis.I18N_LOCALE || "pl-PL"))],
       ["Nigdy nieodtworzone", library.titles ? `${library.never_played.toLocaleString((globalThis.I18N_LOCALE || "pl-PL"))} (${Math.round((library.never_played / library.titles) * 100)}%)` : "0"],
@@ -930,7 +933,7 @@ const MonitorStats = (() => {
     const sortSelect = document.createElement("select");
     sortSelect.className = "stats-sort";
     sortSelect.setAttribute("aria-label", "Sortuj użytkowników");
-    for (const [value, label] of [["plays", "Najwięcej odtworzeń"], ["watch", "Najdłużej oglądający"], ["active", "Ostatnia aktywność"], ["name", "Nazwa"]]) {
+    for (const [value, label] of [["viewings", "Najwięcej obejrzeń"], ["watch", "Najdłużej oglądający"], ["active", "Ostatnia aktywność"], ["name", "Nazwa"]]) {
       const option = make("option", "", label);
       option.value = value;
       option.selected = value === state.sort;
@@ -943,7 +946,7 @@ const MonitorStats = (() => {
       const query = state.query.trim().toLowerCase();
       const sorted = users.filter(user => !query || user.name.toLowerCase().includes(query));
       const sorters = {
-        plays: (a, b) => b.plays - a.plays || a.name.localeCompare(b.name),
+        viewings: (a, b) => b.viewings - a.viewings || b.plays - a.plays || a.name.localeCompare(b.name),
         watch: (a, b) => b.watch_seconds - a.watch_seconds || a.name.localeCompare(b.name),
         active: (a, b) => (b.last_active || 0) - (a.last_active || 0),
         name: (a, b) => a.name.localeCompare(b.name),
@@ -960,7 +963,7 @@ const MonitorStats = (() => {
         copy.append(make("strong", "", user.name));
         copy.append(make("span", "stats-muted", `${plural(user.devices, "device")} · ${plural(user.titles, "title")}`));
         const figures = make("span", "stats-user-figures");
-        figures.append(make("strong", "", plural(user.plays, "play")), make("span", "stats-muted", duration(user.watch_seconds)), make("span", "stats-muted", relative(user.last_active)));
+        figures.append(make("strong", "", plural(user.viewings, "viewing")), make("span", "stats-muted", plural(user.plays, "play")), make("span", "stats-muted", duration(user.watch_seconds)), make("span", "stats-muted", relative(user.last_active)));
         button.append(avatar, copy, figures);
         row.append(button);
         const profiles = namedProfiles(user.name, user.profiles);
@@ -973,7 +976,7 @@ const MonitorStats = (() => {
             open.type = "button";
             open.addEventListener("click", () => openPerson(user.person_id, profile.name));
             open.append(make("span", "stats-user-profile-name", profile.name),
-              make("span", "stats-muted", `${plural(profile.plays, "play")} · ${duration(profile.watch_seconds)}`));
+              make("span", "stats-muted", `${plural(profile.viewings, "viewing")} · ${plural(profile.plays, "play")} · ${duration(profile.watch_seconds)}`));
             item.append(open);
             sub.append(item);
           }
@@ -1213,7 +1216,7 @@ const MonitorStats = (() => {
         open.type = "button";
         open.addEventListener("click", () => { state.profile = profile.name; load(); });
         open.append(make("span", "stats-user-profile-name", profile.name),
-          make("span", "stats-muted", `${plural(profile.plays, "play")} · ${duration(profile.watch_seconds)}`));
+          make("span", "stats-muted", `${plural(profile.viewings, "viewing")} · ${plural(profile.plays, "play")} · ${duration(profile.watch_seconds)}`));
         row.append(open);
         list.append(row);
       }
@@ -1226,8 +1229,8 @@ const MonitorStats = (() => {
       ...overTimeCards(data, false),
       ...qualityCards(data.quality, false),
       rankedBars("Platformy", data.platforms, "play"),
-      topList("Najczęściej oglądane seriale", data.top_shows, "plays", "Odtworzenia", openTitleItem),
-      topList("Najczęściej oglądane filmy", data.top_movies, "plays", "Odtworzenia", openTitleItem),
+      topList("Najczęściej oglądane seriale", data.top_shows, "viewings", "Pełne obejrzenia", openTitleItem),
+      topList("Najczęściej oglądane filmy", data.top_movies, "viewings", "Pełne obejrzenia", openTitleItem),
       devices,
       addresses,
       recentList("Ostatnie odtworzenia", data.recent, state.profile || (person.profiles || []).length < 2 ? false : null),

@@ -30,6 +30,7 @@ type titleStats struct {
 
 type titleTotals struct {
 	Plays        int     `json:"plays"`
+	Viewings     int     `json:"viewings"` // full ones (stats.go)
 	WatchSeconds float64 `json:"watch_seconds"`
 	Viewers      int     `json:"viewers"`
 	Completions  int     `json:"completions"`
@@ -40,6 +41,7 @@ type titleViewer struct {
 	PersonID     int64   `json:"person_id"`
 	Name         string  `json:"name"`
 	Plays        int     `json:"plays"`
+	Viewings     int     `json:"viewings"`
 	WatchSeconds float64 `json:"watch_seconds"`
 	// Movie: completed viewings. Show: distinct episodes completed.
 	Completed   int      `json:"completed"`
@@ -50,9 +52,9 @@ type titleViewer struct {
 }
 
 type titleEpisode struct {
-	Label   string `json:"label"` // "S1 E2 · Pilot"
-	Plays   int    `json:"plays"`
-	Viewers int    `json:"viewers"`
+	Label    string `json:"label"` // "S1 E2 · Pilot"
+	Viewings int    `json:"viewings"`
+	Viewers  int    `json:"viewers"`
 }
 
 const titleEpisodeLimit = 10
@@ -110,11 +112,12 @@ func buildTitleStats(key string, plays []statsPlay, r statsRange) titleStats {
 		if result.Poster == "" {
 			result.Poster = play.poster
 		}
+		result.Totals.Plays++
 		if play.counts {
-			result.Totals.Plays++
+			result.Totals.Viewings++
 		}
 		result.Totals.WatchSeconds += play.watchSeconds
-		if _, ok := result.Methods[play.method]; play.counts && ok {
+		if _, ok := result.Methods[play.method]; ok {
 			result.Methods[play.method]++
 		}
 		unit := "movie"
@@ -143,8 +146,9 @@ func buildTitleStats(key string, plays []statsPlay, r statsRange) titleStats {
 			viewers[play.personID] = viewer
 			completedGroups[play.personID] = map[string]map[int64]bool{}
 		}
+		viewer.Plays++
 		if play.counts {
-			viewer.Plays++
+			viewer.Viewings++
 		}
 		viewer.WatchSeconds += play.watchSeconds
 		if play.started >= viewer.LastWatched {
@@ -189,13 +193,13 @@ func buildTitleStats(key string, plays []statsPlay, r statsRange) titleStats {
 
 	ranked := make([]*episodeEntry, 0, len(episodes))
 	for _, episode := range episodes {
-		episode.Plays, episode.Viewers = len(episode.groups), len(episode.people)
+		episode.Viewings, episode.Viewers = len(episode.groups), len(episode.people)
 		ranked = append(ranked, episode)
 	}
 	sort.Slice(ranked, func(i, j int) bool {
 		a, b := ranked[i], ranked[j]
-		if a.Plays != b.Plays {
-			return a.Plays > b.Plays
+		if a.Viewings != b.Viewings {
+			return a.Viewings > b.Viewings
 		}
 		if a.season != b.season {
 			return a.season < b.season
@@ -213,6 +217,6 @@ func buildTitleStats(key string, plays []statsPlay, r statsRange) titleStats {
 	}
 
 	result.OverTime = playsOverTime(plays, r, rangeStart(r, plays))
-	result.Recent = recentPlays(plays, 20)
+	result.Recent = recentPlays(plays, 20, true)
 	return result
 }

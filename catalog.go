@@ -197,6 +197,7 @@ type libraryStat struct {
 	AddedTitles   int     `json:"added_titles"` // movies, or shows with a new episode, in the period
 	AddedEpisodes int     `json:"added_episodes"`
 	Plays         int     `json:"plays"`
+	Viewings      int     `json:"viewings"` // full ones (stats.go)
 	WatchSeconds  float64 `json:"watch_seconds"`
 	Viewers       int     `json:"viewers"`
 	NeverPlayed   int     `json:"never_played"` // titles nobody has ever played
@@ -438,6 +439,7 @@ func buildLibraryStats(libraries []libraryUsage, items []catalogItem, plays []st
 			if groups[position] == nil {
 				groups[position], viewers[position] = map[int64]bool{}, map[int64]bool{}
 			}
+			payload.Libraries[position].Plays++
 			if play.counts {
 				groups[position][play.group] = true
 			}
@@ -448,7 +450,7 @@ func buildLibraryStats(libraries []libraryUsage, items []catalogItem, plays []st
 		}
 	}
 	for position := range payload.Libraries {
-		payload.Libraries[position].Plays = len(groups[position])
+		payload.Libraries[position].Viewings = len(groups[position])
 		payload.Libraries[position].Viewers = len(viewers[position])
 	}
 

@@ -332,7 +332,7 @@ Silo posters are cached in the data directory the first time they are seen, so h
 
 ### Stats
 
-Stats cover a week, month, year or all time. A movie or episode counts as one play once the same account and profile has watched 80% of it in total, however many sittings that took; ten sittings of 6% are one unfinished viewing at 60%. Watch time includes unfinished viewings, and attempts under 30 seconds are ignored. History shows one row per viewing with its totals. Starting a finished title again begins a new viewing. Concurrent streams are worked out from play start and end times, so imported history counts too. Weekday and hour use the viewing device's time zone.
+Stats cover a week, month, year or all time. Every time someone puts something on for at least 30 seconds is a play. A full viewing is a movie or episode the same account and profile has watched to 80% in total, however many plays that took; ten plays of 6% are one unfinished viewing at 60%. Charts of activity count plays; the lists of top titles, episodes and users rank by full viewings. Watch time includes unfinished viewings. History shows one row per viewing with its totals. Starting a finished title again begins a new viewing. Concurrent streams are worked out from play start and end times, so imported history counts too. Weekday and hour use the viewing device's time zone.
 
 ### Linked accounts
 

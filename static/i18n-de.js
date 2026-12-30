@@ -36,6 +36,10 @@ const I18N_TEXT = {
    "Wiedergabe",
    "Wiedergaben"
   ],
+  "pełne obejrzenie": [
+   "vollständige Sichtung",
+   "vollständige Sichtungen"
+  ],
   "plik": [
    "Datei",
    "Dateien"
@@ -483,6 +487,7 @@ const I18N_TEXT = {
   "Mniej": "Weniger",
   "Więcej": "Mehr",
   "Odtworzenia": "Wiedergaben",
+  "Pełne obejrzenia": "Vollständig gesehen",
   "Czas oglądania": "Wiedergabezeit",
   "Urządzenia": "Geräte",
   "Jakość strumieni": "Streamqualität",
@@ -536,7 +541,7 @@ const I18N_TEXT = {
   "Wszystko zostało odtworzone co najmniej raz": "Alles wurde mindestens einmal abgespielt",
   "Szukaj użytkowników": "Benutzer suchen",
   "Sortuj użytkowników": "Benutzer sortieren",
-  "Najwięcej odtworzeń": "Meiste Wiedergaben",
+  "Najwięcej obejrzeń": "Am meisten gesehen",
   "Najdłużej oglądający": "Längste Wiedergabezeit",
   "Ostatnia aktywność": "Letzte Aktivität",
   "Brak pasujących użytkowników": "Keine passenden Benutzer",
